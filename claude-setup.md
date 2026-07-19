@@ -37,7 +37,6 @@ a spustí `claude`. **Zbytek setupu vede Claude sám** jako rozhovor podle
 | `packs/academic/` | rules.md (akademický tón, ISO 690, Q1/Q2 zdroje) + prisma.md (PRISMA 2020) + thesis-structure.md (struktura disertace/tezí/autoreferátu dle ČSN ISO 7144/690/214) |
 | `packs/context-management/` | obsidian.md (vault struktura) + graphify.md |
 | `claude/` | settings.template.json, statusline.sh, commands/, skills/graphify |
-| `private/` | osobní věci autora — před forkem/zveřejněním smazat |
 
 ## Pluginy (pro krok 2 interview)
 

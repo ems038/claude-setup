@@ -48,7 +48,7 @@ fetch_rate_limits() {
     local use_cache=false
 
     if [ -f "$CACHE_FILE" ]; then
-        local mtime=$(stat -c %Y "$CACHE_FILE" 2>/dev/null)
+        local mtime=$(stat -c %Y "$CACHE_FILE" 2>/dev/null || stat -f %m "$CACHE_FILE" 2>/dev/null)
         local age=$(( now - mtime ))
         if [ "$age" -lt "$CACHE_MAX_AGE" ]; then
             use_cache=true
@@ -102,8 +102,8 @@ if [ -n "$RATE_DATA" ]; then
     R5_RESET=$(echo "$RATE_DATA" | jq -r '.five_hour.resets_at // empty')
     R7_RESET=$(echo "$RATE_DATA" | jq -r '.seven_day.resets_at // empty')
     R5_AT=""; R7_AT=""
-    [ -n "$R5_RESET" ] && R5_AT=$(date -d "$R5_RESET" +"%H:%M" 2>/dev/null)
-    [ -n "$R7_RESET" ] && R7_AT=$(date -d "$R7_RESET" +"%a %H:%M" 2>/dev/null)
+    [ -n "$R5_RESET" ] && R5_AT=$(date -d "$R5_RESET" +"%H:%M" 2>/dev/null || date -j -f "%Y-%m-%dT%H:%M:%S" "${R5_RESET%%[.+Z]*}" +"%H:%M" 2>/dev/null)
+    [ -n "$R7_RESET" ] && R7_AT=$(date -d "$R7_RESET" +"%a %H:%M" 2>/dev/null || date -j -f "%Y-%m-%dT%H:%M:%S" "${R7_RESET%%[.+Z]*}" +"%a %H:%M" 2>/dev/null)
     [ -n "$R5_AT" ] && R5_AT=" ${D}↻${R5_AT}${N}"
     [ -n "$R7_AT" ] && R7_AT=" ${D}↻${R7_AT}${N}"
 

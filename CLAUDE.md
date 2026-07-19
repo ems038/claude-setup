@@ -32,8 +32,10 @@ Instaluj: `claude plugin marketplace add <mp>` + `claude plugin install <p>@<mp>
 
 Katalog s popisy a klíči: `mcps/README.md`. Nabídni multiselect
 (all/none/jednotlivě). Vybrané mergni z `mcps/mcp-servers.json` do
-`~/.claude.json` (jq, zachovej existující obsah). Na konci vypiš, které
-`REPLACE_ME` klíče má uživatel doplnit a kde.
+`~/.claude.json` (jq, zachovej existující obsah). **Cesty s `~` v args
+(obsidian-vault, research-hub) nahraď absolutní cestou uživatele** —
+MCP servery tildu neexpandují. Na konci vypiš, které `REPLACE_ME` klíče
+má uživatel doplnit a kde.
 
 ## Krok 4 — personalizace
 

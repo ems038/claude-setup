@@ -35,4 +35,4 @@ Detailní mapa a flow: **[claude-setup.md](claude-setup.md)**
 4. **Velká data mimo git** — HuggingFace datasety, git jen kód.
 5. **Stroj nesmí spadnout** — těžké procesy sekvenčně, s memory limity.
 
-`private/` = osobní poznámky autora — při forku smazat.
+
