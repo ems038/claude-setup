@@ -1,0 +1,177 @@
+{
+  "figma": {
+    "type": "http",
+    "command": null,
+    "args": null,
+    "url": "https://mcp.figma.com/mcp",
+    "env": {}
+  },
+  "chrome-devtools": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "chrome-devtools-mcp@latest",
+      "-u",
+      "http://127.0.0.1:9222"
+    ],
+    "url": null,
+    "env": {}
+  },
+  "semantic-scholar": {
+    "type": "stdio",
+    "command": "uv",
+    "args": [
+      "run",
+      "--with",
+      "git+https://github.com/FujishigeTemma/semantic-scholar-mcp",
+      "semantic-scholar-mcp",
+      "serve"
+    ],
+    "url": null,
+    "env": {}
+  },
+  "research-hub": {
+    "type": "stdio",
+    "command": "rust-research-mcp",
+    "args": [
+      "--download-dir",
+      "~/downloads/research_papers",
+      "--log-level",
+      "info"
+    ],
+    "url": null,
+    "env": {}
+  },
+  "notebooklm": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "notebooklm-mcp"
+    ],
+    "url": null,
+    "env": {}
+  },
+  "mermaid": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "claude-mermaid"
+    ],
+    "url": null,
+    "env": {}
+  },
+  "pinecone-mcp": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "pinecone-mcp"
+    ],
+    "url": null,
+    "env": {
+      "PINECONE_API_KEY": "REPLACE_ME"
+    }
+  },
+  "playwright": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@browsermcp/mcp"
+    ],
+    "url": null,
+    "env": {}
+  },
+  "postgresql": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-postgres"
+    ],
+    "url": null,
+    "env": {
+      "POSTGRES_CONNECTION_STRING": "REPLACE_ME"
+    }
+  },
+  "mysql": {
+    "type": "stdio",
+    "command": "uvx",
+    "args": [
+      "mcp-server-mysql"
+    ],
+    "url": null,
+    "env": {
+      "MYSQL_CONNECTION_STRING": "REPLACE_ME"
+    }
+  },
+  "figma-dev-mode": {
+    "type": "http",
+    "command": null,
+    "args": null,
+    "url": "http://127.0.0.1:3845/mcp",
+    "env": {}
+  },
+  "stitch": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "@_davideast/stitch-mcp",
+      "proxy"
+    ],
+    "url": null,
+    "env": {
+      "STITCH_API_KEY": "REPLACE_ME"
+    }
+  },
+  "elevenlabs": {
+    "type": "stdio",
+    "command": "uvx",
+    "args": [
+      "elevenlabs-mcp"
+    ],
+    "url": null,
+    "env": {
+      "ELEVENLABS_API_KEY": "REPLACE_ME"
+    }
+  },
+  "obsidian-vault": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@bitbonsai/mcpvault@latest",
+      "~/vault"
+    ],
+    "url": null,
+    "env": {}
+  },
+  "runpod": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@runpod/mcp-server@latest"
+    ],
+    "url": null,
+    "env": {
+      "RUNPOD_API_KEY": "REPLACE_ME"
+    }
+  },
+  "wandb": {
+    "type": "stdio",
+    "command": "uvx",
+    "args": [
+      "--from",
+      "git+https://github.com/wandb/wandb-mcp-server",
+      "wandb_mcp_server"
+    ],
+    "url": null,
+    "env": {
+      "WANDB_API_KEY": "REPLACE_ME"
+    }
+  }
+}

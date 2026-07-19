@@ -1,0 +1,42 @@
+# brew bundle --file=Brewfile
+# Jádro dev nástrojů podle Linux stroje (07/2026)
+
+# --- CLI základ ---
+brew "git"
+brew "gh"
+brew "jq"
+brew "curl"
+brew "tmux"
+brew "cmake"
+brew "sqlite"
+brew "ffmpeg"
+brew "ghostscript"
+brew "ripgrep"
+brew "rclone"
+brew "zip"
+brew "unzip"
+
+# --- Runtimes ---
+brew "nvm"              # node v24 přes nvm (na Linuxu nvm + node 24.10)
+brew "python"          # latest
+brew "uv"               # uv/uvx — MCP servery (mysql, wandb, elevenlabs, semantic-scholar)
+brew "rustup"           # pak: rustup default stable && cargo install rust-research-mcp
+brew "openjdk"         # latest LTS+; projekty vyžadující konkrétní verzi: brew install openjdk@21
+brew "maven"
+brew "libpq"            # psql klient (hockey-warehouse, velum)
+brew "mysql-client"
+
+# --- Docker ---
+cask "orbstack"         # nebo "docker-desktop"; repa: ol, velum, pytailocr, hockey-warehouse-be
+
+# --- LaTeX (TULeX, phd/dizertace, najem, matejsemestralka) ---
+# plná MacTeX (latest) = ekvivalent texlive-full
+# fonts-extra, lang-european — vše co je na Linuxu
+cask "mactex"
+
+# --- Aplikace ---
+cask "google-chrome"    # chrome-devtools MCP (port 9222)
+cask "firefox"
+cask "visual-studio-code"
+cask "obsidian"         # vault ~/vault (obsidian-vault MCP)
+cask "thunderbird"
