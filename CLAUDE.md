@@ -42,9 +42,28 @@ má uživatel doplnit a kde.
 Zeptej se na: jméno/oslovení, jazyk odpovědí, vlastní obecná pravidla
 (commit styl, tón, cokoliv). Z profilu + odpovědí VYGENERUJ
 `~/.claude/CLAUDE.md`. Pokud existuje, nabídni merge, ne přepis.
-Zkopíruj `claude/statusline.sh`, `claude/commands/`, `claude/skills/`
-do `~/.claude/`; `claude/settings.template.json` → `~/.claude/settings.json`
-(jen pokud neexistuje).
+Zkopíruj `claude/commands/`, `claude/skills/` do `~/.claude/`;
+`claude/settings.template.json` → `~/.claude/settings.json` (jen pokud neexistuje).
+
+### Krok 4b — status bar (bottom bar)
+
+Zeptej se: „Chceš custom status bar dole v terminálu?" Pokud ano, nabídni
+**multiselect prvků** (AskUserQuestion, multiSelect):
+
+| Prvek | Conf klíč | Popis |
+|---|---|---|
+| model | SHOW_MODEL | název aktivního modelu |
+| context | SHOW_CONTEXT | progress bar kontextového okna + % + tokeny |
+| rate limity | SHOW_RATELIMITS | reálné 5h/7d limity z Anthropic API s časem resetu |
+| cena | SHOW_COST | útrata session v USD |
+| session timer | SHOW_TIMER | délka běhu session (⏱ 1h23m) |
+| git | SHOW_GIT | 2. řádek: složka + aktuální branch |
+
+Pak: zkopíruj `claude/statusline.sh` → `~/.claude/statusline.sh` (chmod +x),
+vygeneruj `~/.claude/statusline.conf` (jen odškrtnuté=1, ostatní=0) a
+v `~/.claude/settings.json` nastav
+`"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}`.
+Pokud nechce bar, statusLine do settings nedávej.
 
 ## Krok 5 — LaTeX (volitelný pack)
 
