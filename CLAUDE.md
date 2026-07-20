@@ -59,8 +59,12 @@ Zeptej se: „Chceš custom status bar dole v terminálu?" Pokud ano, nabídni
 | session timer | SHOW_TIMER | délka běhu session (⏱ 1h23m) |
 | git | SHOW_GIT | 2. řádek: složka + aktuální branch |
 
+Dále se zeptej na **styl barů** (BAR_STYLE): `blocks` █████░░░░░ (default),
+`smooth` ███▋░░ (jemnější), `dots` ●●●○○, `circle` ◔/◑/◕ (kompaktní kruhový
+indikátor). Barvy přebírají ANSI theme terminálu uživatele automaticky.
+
 Pak: zkopíruj `claude/statusline.sh` → `~/.claude/statusline.sh` (chmod +x),
-vygeneruj `~/.claude/statusline.conf` (jen odškrtnuté=1, ostatní=0) a
+vygeneruj `~/.claude/statusline.conf` (jen odškrtnuté=1, ostatní=0, + BAR_STYLE) a
 v `~/.claude/settings.json` nastav
 `"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}`.
 Pokud nechce bar, statusLine do settings nedávej.

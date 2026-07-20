@@ -1,11 +1,15 @@
 #!/bin/bash
 # Claude Code status line — modulární. Prvky se zapínají v ~/.claude/statusline.conf:
 #   SHOW_MODEL=1 SHOW_CONTEXT=1 SHOW_RATELIMITS=1 SHOW_COST=1 SHOW_TIMER=1 SHOW_GIT=1
-# Chybějící conf = vše zapnuto. Funguje na Linuxu (GNU) i macOS (BSD).
+#   BAR_STYLE=blocks|smooth|dots|circle   (styl progress barů)
+#     blocks = █████░░░░░   smooth = ███▋ (osminové bloky)
+#     dots   = ●●●●○○○○○○   circle = jediný znak ○◔◑◕● (kompaktní)
+# Chybějící conf = vše zapnuto, blocks. Barvy = ANSI → přebírají theme terminálu.
 input=$(cat)
 
 # defaults + user config
 SHOW_MODEL=1; SHOW_CONTEXT=1; SHOW_RATELIMITS=1; SHOW_COST=1; SHOW_TIMER=1; SHOW_GIT=1
+BAR_STYLE=blocks
 [ -f "$HOME/.claude/statusline.conf" ] && . "$HOME/.claude/statusline.conf"
 
 MODEL=$(echo "$input" | jq -r '.model.display_name // "—"')
@@ -25,14 +29,34 @@ D=$'\033[2m';  B=$'\033[1m';  N=$'\033[0m';  M=$'\033[35m'
 
 make_bar() {
     local pct=${1:-0} width=${2:-10}
-    local filled=$((pct * width / 100))
-    [ "$filled" -gt "$width" ] && filled=$width
-    [ "$filled" -lt 0 ] && filled=0
-    local empty=$((width - filled))
-    local bar=""
-    for ((i=0; i<filled; i++)); do bar+="█"; done
-    for ((i=0; i<empty; i++)); do bar+="░"; done
-    echo "$bar"
+    [ "$pct" -gt 100 ] && pct=100
+    [ "$pct" -lt 0 ] && pct=0
+    local bar="" i
+    case "$BAR_STYLE" in
+        circle)
+            local glyphs=("○" "◔" "◑" "◕" "●")
+            local idx=$(( (pct * 4 + 50) / 100 ))
+            echo "${glyphs[$idx]}" ;;
+        dots)
+            local filled=$((pct * width / 100))
+            for ((i=0; i<filled; i++)); do bar+="●"; done
+            for ((i=filled; i<width; i++)); do bar+="○"; done
+            echo "$bar" ;;
+        smooth)
+            local eighths=$(( pct * width * 8 / 100 ))
+            local full=$(( eighths / 8 )) rem=$(( eighths % 8 ))
+            local partial=("" "▏" "▎" "▍" "▌" "▋" "▊" "▉")
+            for ((i=0; i<full; i++)); do bar+="█"; done
+            bar+="${partial[$rem]}"
+            local used=$(( full + (rem > 0 ? 1 : 0) ))
+            for ((i=used; i<width; i++)); do bar+="░"; done
+            echo "$bar" ;;
+        *)
+            local filled=$((pct * width / 100))
+            for ((i=0; i<filled; i++)); do bar+="█"; done
+            for ((i=filled; i<width; i++)); do bar+="░"; done
+            echo "$bar" ;;
+    esac
 }
 
 pick_color() {
