@@ -1,28 +1,28 @@
-# LaTeX pack — pravidla pro práci s .tex
+# LaTeX pack — rules for working with .tex
 
-Sekce pro `~/.claude/CLAUDE.md`. Instalace toolchainu: `install.md`.
+Section for `~/.claude/CLAUDE.md`. Toolchain installation: `install.md`.
 
-## Struktura projektu
+## Project structure
 
-- Kapitoly v samostatných souborech (`chapters/01-uvod.tex`…), `main.tex`
-  jen preambule + `\input` — malé diffy, lepší kontext pro Clauda.
-- Assets do `figures/` (vektorové PDF preferovaně), tabulky generované
-  ze skriptů do `tables/` s generujícím skriptem vedle.
+- Keep chapters in separate files (`chapters/01-intro.tex`…), with `main.tex`
+  holding just the preamble + `\input` — small diffs, better context for Claude.
+- Put assets in `figures/` (vector PDF preferred), script-generated tables
+  in `tables/` with the generating script alongside.
 
-## Kompilace
+## Compilation
 
-- Vždy `latexmk` (vyřeší reruns + biber sám):
+- Always use `latexmk` (handles reruns + biber itself):
   `latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex`
-- Vícejazyčné texty (čeština, diakritika, CJK): **xelatex/lualatex**, ne pdflatex.
-- Bibliografie: **biblatex + biber**, ne bibtex.
+- Multilingual texts (Czech, diacritics, CJK): **xelatex/lualatex**, not pdflatex.
+- Bibliography: **biblatex + biber**, not bibtex.
 
-## Pravidla pro Clauda
+## Rules for Claude
 
-- Při chybě kompilace čti `main.log` od prvního `!` — necituj celý log.
-- Nezaváděj nové balíčky bez důvodu; respektuj preambuli a šablonu
-  (univerzitní šablony neměň bez vyžádání).
-- Typografie: `~` před jednopísmennými předložkami (čeština), `--` pro
-  rozsahy, `\,` v jednotkách.
+- On a compilation error, read `main.log` from the first `!` — don't quote the whole log.
+- Don't introduce new packages without reason; respect the preamble and template
+  (don't change university templates unless asked).
+- Typography: `~` before single-letter prepositions (Czech), `--` for
+  ranges, `\,` in units.
 - `.gitignore`: `*.aux *.bbl *.bcf *.blg *.fdb_latexmk *.fls *.log *.out
   *.run.xml *.synctex.gz *.toc *.lof *.lot`
-- PDF výstup do gitu jen u releasů/odevzdání, ne každý build.
+- Commit PDF output only for releases/submissions, not every build.

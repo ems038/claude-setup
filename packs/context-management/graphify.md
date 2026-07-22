@@ -1,33 +1,33 @@
-# graphify — knowledge graph z čehokoli
+# graphify — knowledge graph from anything
 
-Skill (`claude/skills/graphify/`) který z libovolného vstupu (kód, docs,
-papery, obrázky) postaví knowledge graph, clusteruje komunity a vygeneruje
-HTML vizualizaci + JSON + audit report + Obsidian notes.
+A skill (`claude/skills/graphify/`) that builds a knowledge graph from any input
+(code, docs, papers, images), clusters communities, and generates an HTML
+visualization + JSON + audit report + Obsidian notes.
 
-## Použití
+## Usage
 
 ```
-/graphify <cesta>            # celý projekt / složka / soubor
-/graphify . --update         # inkrementální update (semantic re-extraction)
+/graphify <path>            # whole project / folder / file
+/graphify . --update        # incremental update (semantic re-extraction)
 ```
 
-## Výstup (`graphify-out/` v cílovém repu)
+## Output (`graphify-out/` in the target repo)
 
-| Soubor | Co je |
+| File | What it is |
 |---|---|
-| `graph.html` | interaktivní vizualizace grafu |
-| `graph.json` | uzly + hrany (AST entity, koncepty, vztahy) |
-| `audit.md` | co bylo zpracováno, co přeskočeno |
-| `notes/` | Obsidian markdown poznámky per entita/komunita |
+| `graph.html` | interactive graph visualization |
+| `graph.json` | nodes + edges (AST entities, concepts, relations) |
+| `audit.md` | what was processed, what was skipped |
+| `notes/` | Obsidian markdown notes per entity/community |
 
-## Jak se chová v repu
+## How it behaves in a repo
 
-- Hook detekuje změny kódu při commitu a přestaví AST vrstvu automaticky
-- Sémantickou vrstvu (dokumenty, papery) přestavíš ručně `/graphify . --update`
-- `graphify-out/` můžeš verzovat (malé, text) nebo gitignorovat — je
-  regenerovatelný; verzování dává smysl, když chceš graf sdílet s týmem
+- A hook detects code changes on commit and rebuilds the AST layer automatically
+- Rebuild the semantic layer (documents, papers) manually with `/graphify . --update`
+- You can version `graphify-out/` (small, text) or gitignore it — it's
+  regenerable; versioning makes sense when you want to share the graph with the team
 
-## Vztah k vaultu
+## Relationship to the vault
 
-Graphify notes jsou kompatibilní s Obsidianem — otevři `graphify-out/notes/`
-jako součást vaultu nebo je ingestni do wiki (`ingest graphify-out/notes/`).
+Graphify notes are compatible with Obsidian — open `graphify-out/notes/`
+as part of the vault or ingest them into the wiki (`ingest graphify-out/notes/`).

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# claude-setup bootstrap — nainstaluje JEN základ + Claude Code (latest)
-# a předá řízení Claudovi, který vede zbytek setupu jako rozhovor
-# (podle CLAUDE.md v tomhle repu).
+# claude-setup bootstrap — installs ONLY the basics + Claude Code (latest)
+# and hands control over to Claude, which walks through the rest of the
+# setup as a conversation (per CLAUDE.md in this repo).
 set -euo pipefail
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 
 bold "claude-setup bootstrap"
 
-# 1) minimální prerekvizity
+# 1) minimal prerequisites
 if [[ "$(uname)" == "Darwin" ]]; then
   command -v brew >/dev/null || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   for t in git jq gh node; do command -v $t >/dev/null || brew install $t; done
@@ -18,15 +18,15 @@ else
     export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm install --lts; }
 fi
 
-# 2) Claude Code — latest, oficiální installer
+# 2) Claude Code — latest, official installer
 if ! command -v claude >/dev/null; then
   curl -fsSL https://claude.ai/install.sh | bash
   export PATH="$HOME/.local/bin:$PATH"
 fi
 echo "✓ claude $(claude --version 2>/dev/null | head -1)"
 
-# 3) předání řízení Claudovi
-bold "Spouštím Clauda — dokončí setup s tebou interaktivně."
-echo "(Po přihlášení napiš: 'proveď setup')"
+# 3) hand control over to Claude
+bold "Launching Claude — it will finish the setup with you interactively."
+echo "(After signing in, type: 'run setup')"
 cd "$(dirname "$0")"
 exec claude

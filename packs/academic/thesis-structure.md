@@ -1,65 +1,66 @@
-# Struktura disertační práce — závazná pravidla
+# Dissertation structure — binding rules
 
-Podle směrnice děkana EF TUL č. 4/2022 (rev. 02, účinná 8. 1. 2026),
-ČSN ISO 7144 (formální úprava disertací), ČSN ISO 690 (citace),
-ČSN ISO 214 (abstrakty). Pro jinou instituci uprav dle její směrnice —
-struktura níže je dobrý default.
+This structure follows ISO 7144 (formal thesis layout), ISO 690 (citations),
+and ISO 214 (abstracts). It is a solid default — for your own institution,
+adapt it to that institution's thesis directive.
 
-## Disertační práce (doporučeno 120–150 stran bez příloh)
+## Dissertation (recommended 120–150 pages excluding appendices)
 
-### Úvodní část (stránky se číslují od titulního listu, zobrazují až od Obsahu)
+### Front matter (pages are numbered from the title page, shown from the Contents onward)
 
-1. Přední deska + přídeští (jednotná struktura dle směrnice rektora)
-2. Titulní list (generovaný z IS/STAG; zadání se neuvádí)
-3. Prohlášení autora (duševní vlastnictví; z IS/STAG)
-4. Název + **anotace ČJ i AJ** (max 1 strana, dle ČSN ISO 214: obsah, metody, výsledky)
-5. **Klíčová slova ČJ i AJ**
-6. Obsah
-7. Seznam symbolů a zkratek (abecedně)
-8. Seznam tabulek + seznam obrázků (s čísly stran)
+1. Front cover + inside cover (uniform structure — check your institution's directive)
+2. Title page (generated from your university's information system; the assignment is not included)
+3. Author's declaration (intellectual property; from your university's information system)
+4. Title + **abstract in your thesis language + English** (max 1 page, per ISO 214: content, methods, results)
+5. **Keywords in your thesis language + English**
+6. Contents
+7. List of symbols and abbreviations (alphabetical)
+8. List of tables + list of figures (with page numbers)
 
-### Hlavní textová část (závazné pořadí)
+### Main text (binding order)
 
-a) Úvod
-b) **Cíle disertační práce**
-c) Současný stav poznání (literární rešerše) s odkazy na prameny
-d) Metodika a popis řešení
-e) Původní výsledky + uplatnění (veřejně oponované publikace, projekty)
-f) Hodnocení — přínosy pro vědní obor A pro praxi
-g) Doporučení pro pokračování výzkumu
-h) Závěr
-i) **Citace** — jen odkazovaná literatura, ČSN ISO 690, abecedně dle
-   autora a roku (Harvard), v textu „(Příjmení rok)"
-j) **Bibliografie** — neodkazované doplňující zdroje (odděleně od Citací!)
+a) Introduction
+b) **Objectives of the dissertation**
+c) Current state of knowledge (literature review) with references to sources
+d) Methodology and description of the solution
+e) Original results + application (publicly reviewed publications, projects)
+f) Evaluation — contributions to the field AND to practice
+g) Recommendations for continued research
+h) Conclusion
+i) **Citations** — only referenced literature, ISO 690, alphabetical by
+   author and year (Harvard), in-text "(Surname year)"
+j) **Bibliography** — non-referenced supplementary sources (kept separate from Citations!)
 
-### Přílohy
+### Appendices
 
-- Označení „Příloha A, B…", každá na nové stránce
-- Nezapočítávají se do rozsahu; rozsáhlé mohou být samostatný díl
+- Labelled "Appendix A, B…", each starting on a new page
+- Not counted toward the page limit; extensive ones may form a separate volume
 
-### Závěrečná část
+### Back matter
 
-Rejstřík (nepovinný), poděkování (nepovinné), errata, dodatky (el. verze).
+Index (optional), acknowledgements (optional), errata, addenda (electronic version).
 
-## Teze disertační práce (do 50 stran)
+## Theses summary (up to 50 pages)
 
-Úvod → shrnutí a zhodnocení poznatků → **definice cílů z analýzy stavu
-poznání** → přehled vlastních dosažených výsledků → nastínění dalšího
-směřování (metodika, návrh výzkumu) → závěr → literatura → vlastní
-publikace k tématu → strukturovaný CV (bez osobních údajů).
+Introduction → summary and evaluation of findings → **definition of objectives
+from the analysis of the state of knowledge** → overview of own results
+achieved → outline of further direction (methodology, research design) →
+conclusion → literature → own publications on the topic → structured CV
+(without personal data).
 
-## Autoreferát (20–24 stran, dělitelné 4, brožura A5)
+## Extended abstract (20–24 pages, divisible by 4, A5 booklet)
 
-Úvodní část (deska, titulní list, prohlášení, anotace ČJ+AJ, obsah,
-zkratky) → úvod → stav poznání → cíle → metodika → hlavní výsledky
-s důrazem na vlastní přínos → závěr → citace → **seznam publikací
-disertanta s autorským podílem** → citace/ohlasy na vlastní práce → CV.
+Front matter (cover, title page, declaration, abstract in your thesis
+language + English, contents, abbreviations) → introduction → state of
+knowledge → objectives → methodology → main results with emphasis on own
+contribution → conclusion → citations → **list of the candidate's
+publications with authorship share** → citations/responses to own work → CV.
 
-## Pravidla pro Clauda při psaní
+## Rules for Claude when writing
 
-- Disertace MUSÍ obsahovat uveřejněné (či k uveřejnění přijaté) výsledky —
-  hlídej vazbu kapitol výsledků na publikace autora.
-- Rozlišuj Citace vs Bibliografie — do Citací nikdy nedávej neodkazovaný zdroj.
-- Anotaci piš dle ISO 214: obsah → metody → výsledky, max 1 strana.
-- Při generování osnovy vždy začni závazným pořadím výše; přeskupení jen
-  na explicitní pokyn.
+- A dissertation MUST contain published (or accepted-for-publication) results —
+  watch the link between results chapters and the author's publications.
+- Distinguish Citations vs Bibliography — never put a non-referenced source into Citations.
+- Write the abstract per ISO 214: content → methods → results, max 1 page.
+- When generating an outline, always start from the binding order above;
+  reorder only on explicit instruction.

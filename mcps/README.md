@@ -1,37 +1,37 @@
-# MCP servery — katalog
+# MCP servers — catalog
 
-Všechny konfigurace jsou v `mcp-servers.json` (API klíče = `REPLACE_ME`).
-`setup.sh` tě nechá vybrat, které se mergnou do `~/.claude.json`.
+All configurations live in `mcp-servers.json` (API keys = `REPLACE_ME`).
+`setup.sh` lets you pick which ones get merged into `~/.claude.json`.
 
-## Bez API klíče
+## No API key
 
-| MCP | K čemu je |
+| MCP | What it's for |
 |---|---|
-| **chrome-devtools** | Ovládá Chrome přes debug port 9222 — klikání, formuláře, screenshoty, konzole, síť, Lighthouse. Základ pro ladění webů. Chrome spusť s `--remote-debugging-port=9222`. |
-| **playwright** | Browser automatizace přes BrowserMCP rozšíření — alternativa k chrome-devtools. |
-| **mermaid** | Render a náhled Mermaid diagramů přímo z konverzace. |
-| **figma** | Čtení Figma návrhů (OAuth přihlášení při prvním použití). |
-| **figma-dev-mode** | Lokální Figma Dev Mode server (`127.0.0.1:3845`) — vyžaduje běžící Figma desktop. |
-| **notebooklm** | Google NotebookLM — chat groundovaný na tvých zdrojích, Audio Overviews. První použití: `setup_auth` (login v prohlížeči). |
-| **obsidian-vault** | Čtení/zápis/hledání v Obsidian vaultu. Cesta k vaultu je v args — uprav na svou. |
-| **semantic-scholar** | Hledání akademických paperů, citace, metadata (Semantic Scholar API). |
-| **research-hub** | Download a organizace akademických PDF. Vyžaduje `cargo install rust-research-mcp`. |
+| **chrome-devtools** | Controls Chrome via debug port 9222 — clicking, forms, screenshots, console, network, Lighthouse. The foundation for web debugging. Start Chrome with `--remote-debugging-port=9222`. |
+| **playwright** | Browser automation via the BrowserMCP extension — an alternative to chrome-devtools. |
+| **mermaid** | Render and preview Mermaid diagrams directly from the conversation. |
+| **figma** | Read Figma designs (OAuth sign-in on first use). |
+| **figma-dev-mode** | Local Figma Dev Mode server (`127.0.0.1:3845`) — requires a running Figma desktop app. |
+| **notebooklm** | Google NotebookLM — chat grounded on your sources, Audio Overviews. First use: `setup_auth` (browser login). |
+| **obsidian-vault** | Read/write/search in an Obsidian vault. The vault path is in args — set it to your own. |
+| **semantic-scholar** | Search academic papers, citations, metadata (Semantic Scholar API). |
+| **research-hub** | Download and organize academic PDFs. Requires `cargo install rust-research-mcp`. |
 
-## S API klíčem / connection stringem
+## With an API key / connection string
 
-| MCP | Klíč | K čemu je |
+| MCP | Key | What it's for |
 |---|---|---|
-| **pinecone-mcp** | `PINECONE_API_KEY` | Vektorová DB — indexy, upsert, dotazy. |
-| **postgresql** | `POSTGRES_CONNECTION_STRING` | SQL dotazy nad Postgres (read-only doporučeno). |
-| **mysql** | `MYSQL_CONNECTION_STRING` | SQL dotazy nad MySQL. |
-| **stitch** | `STITCH_API_KEY` | Google Stitch — generování UI návrhů z textu. |
-| **elevenlabs** | `ELEVENLABS_API_KEY` | TTS, klonování hlasu, přepisy, hudba. |
-| **runpod** | `RUNPOD_API_KEY` | GPU pody a serverless endpointy — správa cloud výpočtů. |
-| **wandb** | `WANDB_API_KEY` | Weights & Biases — runy, artefakty, Weave traces, reporty. |
+| **pinecone-mcp** | `PINECONE_API_KEY` | Vector DB — indexes, upsert, queries. |
+| **postgresql** | `POSTGRES_CONNECTION_STRING` | SQL queries against Postgres (read-only recommended). |
+| **mysql** | `MYSQL_CONNECTION_STRING` | SQL queries against MySQL. |
+| **stitch** | `STITCH_API_KEY` | Google Stitch — generate UI designs from text. |
+| **elevenlabs** | `ELEVENLABS_API_KEY` | TTS, voice cloning, transcriptions, music. |
+| **runpod** | `RUNPOD_API_KEY` | GPU pods and serverless endpoints — cloud compute management. |
+| **wandb** | `WANDB_API_KEY` | Weights & Biases — runs, artifacts, Weave traces, reports. |
 
-## Tipy
+## Tips
 
-- Neaktivuj vše najednou — každý MCP přidává tokeny do kontextu. Vybírej podle
-  workflow; přidat další je jeden řádek v `~/.claude.json`.
-- DB connection stringy dávej read-only uživatele, pokud nepotřebuješ zápis.
-- Klíče drž jen v `~/.claude.json` (mimo git) nebo v password manageru.
+- Don't enable everything at once — each MCP adds tokens to the context. Pick
+  based on your workflow; adding another is a single line in `~/.claude.json`.
+- For DB connection strings, use a read-only user unless you need write access.
+- Keep keys only in `~/.claude.json` (outside git) or in a password manager.

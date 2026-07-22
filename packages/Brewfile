@@ -1,7 +1,7 @@
 # brew bundle --file=Brewfile
-# Jádro dev nástrojů podle Linux stroje (07/2026)
+# Core developer tooling. Latest versions, no pins.
 
-# --- CLI základ ---
+# --- CLI base ---
 brew "git"
 brew "gh"
 brew "jq"
@@ -17,26 +17,26 @@ brew "zip"
 brew "unzip"
 
 # --- Runtimes ---
-brew "nvm"              # node v24 přes nvm (na Linuxu nvm + node 24.10)
-brew "python"          # latest
-brew "uv"               # uv/uvx — MCP servery (mysql, wandb, elevenlabs, semantic-scholar)
-brew "rustup"           # pak: rustup default stable && cargo install rust-research-mcp
-brew "openjdk"         # latest LTS+; projekty vyžadující konkrétní verzi: brew install openjdk@21
+brew "node"             # + nvm below for version management
+brew "nvm"
+brew "python"           # latest
+brew "uv"               # uv/uvx — used by several MCP servers (mysql, wandb, elevenlabs, semantic-scholar)
+brew "rustup"           # then: rustup default stable && cargo install rust-research-mcp (research-hub MCP)
+brew "openjdk"          # latest LTS+; pin a version per-project when needed: brew install openjdk@21
 brew "maven"
-brew "libpq"            # psql klient (hockey-warehouse, velum)
+brew "libpq"            # psql client
 brew "mysql-client"
 
 # --- Docker ---
-cask "orbstack"         # nebo "docker-desktop"; repa: ol, velum, pytailocr, hockey-warehouse-be
+cask "orbstack"         # or "docker-desktop"; for containerized projects
 
-# --- LaTeX (TULeX, phd/dizertace, najem, matejsemestralka) ---
-# plná MacTeX (latest) = ekvivalent texlive-full
-# fonts-extra, lang-european — vše co je na Linuxu
+# --- LaTeX (optional, installed by the LaTeX module) ---
+# full MacTeX (latest) = equivalent of texlive-full
 cask "mactex"
 
-# --- Aplikace ---
-cask "google-chrome"    # chrome-devtools MCP (port 9222)
+# --- Apps ---
+cask "google-chrome"    # used by the chrome-devtools MCP (debug port 9222)
 cask "firefox"
 cask "visual-studio-code"
-cask "obsidian"         # vault ~/vault (obsidian-vault MCP)
+cask "obsidian"         # global vault at ~/vault (obsidian-vault MCP + claude-obsidian)
 cask "thunderbird"

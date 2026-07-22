@@ -1,49 +1,49 @@
-# Obsidian vault — struktura a konvence
+# Obsidian vault — structure and conventions
 
-Globální vault (`~/vault`) spravovaný pluginem **claude-obsidian**.
+Global vault (`~/vault`) managed by the **claude-obsidian** plugin.
 
-## Struktura
+## Structure
 
 ```
 ~/vault/
-├── CLAUDE.md          # instrukce pro Claude: mode, VAULT_PATH, konvence
-├── wiki/              # LLM-kurátorovaná vrstva
-│   ├── hot.md         # ~500-slovní cache poslední práce — čte se PRVNÍ
-│   ├── index.md       # master katalog všech stránek
-│   ├── log.md         # append-only historie (nejnovější nahoře)
+├── CLAUDE.md          # instructions for Claude: mode, VAULT_PATH, conventions
+├── wiki/              # LLM-curated layer
+│   ├── hot.md         # ~500-word cache of recent work — read FIRST
+│   ├── index.md       # master catalog of all pages
+│   ├── log.md         # append-only history (newest on top)
 │   ├── overview.md
-│   ├── domains/       # domény znalostí
-│   ├── entities/      # lidi, firmy, nástroje
-│   ├── concepts/      # pojmy a principy
-│   ├── sources/       # zpracované zdroje
-│   ├── comparisons/   # srovnání X vs Y
-│   ├── questions/     # otevřené otázky
+│   ├── domains/       # knowledge domains
+│   ├── entities/      # people, companies, tools
+│   ├── concepts/      # concepts and principles
+│   ├── sources/       # processed sources
+│   ├── comparisons/   # X vs Y comparisons
+│   ├── questions/     # open questions
 │   └── meta/
-├── .raw/              # immutable zdrojové dokumenty — nikdy neupravovat
-├── .vault-meta/       # mode.json, locks, retrieval chunky
+├── .raw/              # immutable source documents — never edit
+├── .vault-meta/       # mode.json, locks, retrieval chunks
 └── _templates/
 ```
 
-## Konvence
+## Conventions
 
-- Každá stránka: YAML frontmatter (`type, title, created, updated, tags, status`)
-- Wikilinks `[[Název]]` místo cest — názvy souborů unikátní
-- `wiki/index.md` aktualizovat při každém ingestu
-- `wiki/log.md` append-only, nový záznam NAHORU
+- Every page: YAML frontmatter (`type, title, created, updated, tags, status`)
+- Wikilinks `[[Name]]` instead of paths — file names are unique
+- Update `wiki/index.md` on every ingest
+- `wiki/log.md` append-only, new entry ON TOP
 
 ## Methodology mode
 
-Vault deklaruje styl v `.vault-meta/mode.json`: `generic` (default) / `LYT` /
-`PARA` / `zettelkasten`. Přepnutí: řekni „switch to PARA" apod. Skills
-(ingest, save, autoresearch) mode respektují při zakládání stránek.
+The vault declares its style in `.vault-meta/mode.json`: `generic` (default) / `LYT` /
+`PARA` / `zettelkasten`. To switch: say "switch to PARA" etc. Skills
+(ingest, save, autoresearch) respect the mode when creating pages.
 
 ## Transport
 
-Plugin preferuje **Obsidian CLI** (Obsidian ≥1.12), fallback na přímé
-filesystem operace. Žádný REST plugin ani TLS setup není potřeba. MCP
-`obsidian-vault` je třetí, volitelná cesta.
+The plugin prefers the **Obsidian CLI** (Obsidian ≥1.12), falling back to direct
+filesystem operations. No REST plugin or TLS setup is needed. The MCP
+`obsidian-vault` is a third, optional path.
 
-## Migrace vaultu na nový stroj
+## Migrating the vault to a new machine
 
-Vault je obyčejná složka — přenes ji (git repo / rsync / sync služba)
-a uprav `VAULT_PATH` ve `<vault>/CLAUDE.md` + cestu v MCP configu.
+The vault is an ordinary folder — move it (git repo / rsync / sync service)
+and update `VAULT_PATH` in `<vault>/CLAUDE.md` + the path in the MCP config.

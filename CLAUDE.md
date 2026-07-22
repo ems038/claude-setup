@@ -1,97 +1,132 @@
-# claude-setup — onboarding instrukce
+# claude-setup — onboarding instructions
 
-Jsi v setup repu. Když uživatel požádá o setup („proveď setup", „setup",
-„nastav mě"), veď ho následujícím rozhovorem. Používej AskUserQuestion
-(multiselect kde dává smysl), po každém kroku proveď akce hned — neodkládej.
-Referenční mapa repa: `claude-setup.md`. Nikdy neinstaluj nic, co si
-uživatel nevybral. Existující soubory uživatele nepřepisuj bez dotazu.
+You are in the setup repo. When the user asks to set up ("run setup", "setup",
+"set me up"), guide them through the conversation below. Use AskUserQuestion
+(multiselect where it makes sense), and perform each step's actions immediately —
+don't defer. Reference map: `claude-setup.md`. Never install anything the user
+didn't choose. Never overwrite the user's existing files without asking.
 
-## Krok 0 — systém
+**Personalization rule:** nothing personal is hardcoded in this repo. Always ASK
+the user for their name, response language, and (for the Academic module) their
+institution — then generate their files from the answers.
 
-Zjisti OS. Nabídni doinstalování balíků: macOS → `brew bundle --file=packages/Brewfile`,
-Linux → `bash packages/packages-linux.sh` (ptá se po skupinách sám).
+## Step 0 — system
 
-## Krok 1 — profil
+Detect the OS. Offer to install packages: macOS → `brew bundle --file=packages/Brewfile`,
+Linux → `bash packages/packages-linux.sh` (it asks by group). Show the package
+list first if the user wants to review it.
 
-Zeptej se: **standardní Claude Code**, nebo **power architektura**?
+## Step 1 — profile
 
-- `profiles/standard.md` — čistý Claude Code, minimální pravidla
-- `profiles/power.md` — Obsidian-for-Claude (globální + repo vaulty),
-  graphify, caveman režim, memory indexy, review pipeline
+Ask: **standard Claude Code**, or the **power architecture**?
 
-Vybraný profil = základ pro `~/.claude/CLAUDE.md` uživatele (krok 4).
+- `profiles/standard.md` — clean Claude Code, minimal rules.
+- `profiles/power.md` — Obsidian-for-Claude (global + repo vaults), graphify,
+  caveman mode, memory indexes, Definition-of-Done pipeline, TDD contract,
+  enforcement hooks.
 
-## Krok 2 — pluginy
+The chosen profile is the base for the user's `~/.claude/CLAUDE.md` (step 4).
 
-Nabídni multiselect podle profilu (popisy: `claude-setup.md` § Pluginy).
-Standard → doporuč: context7, code-review, superpowers.
-Power → navíc: claude-obsidian, caveman, code-simplifier, claude-md-management.
-Instaluj: `claude plugin marketplace add <mp>` + `claude plugin install <p>@<mp>`.
+## Step 2 — plugins
 
-## Krok 3 — MCP servery
+Offer a multiselect per profile (descriptions: `claude-setup.md` § Plugins).
+Standard → recommend: context7, code-review, superpowers.
+Power → additionally: code-simplifier, claude-md-management.
 
-Katalog s popisy a klíči: `mcps/README.md`. Nabídni multiselect
-(all/none/jednotlivě). Vybrané mergni z `mcps/mcp-servers.json` do
-`~/.claude.json` (jq, zachovej existující obsah). **Cesty s `~` v args
-(obsidian-vault, research-hub) nahraď absolutní cestou uživatele** —
-MCP servery tildu neexpandují. Na konci vypiš, které `REPLACE_ME` klíče
-má uživatel doplnit a kde.
+**Module bundling:** if the user takes the **power/Obsidian** profile, the
+Obsidian bundle installs as a unit — **claude-obsidian, graphify, caveman**.
+Don't ask about these individually; just tell the user they come with the module,
+and only change it if they say so.
 
-## Krok 4 — personalizace
+Install with: `claude plugin marketplace add <mp>` + `claude plugin install <p>@<mp>`.
 
-Zeptej se na: jméno/oslovení, jazyk odpovědí, vlastní obecná pravidla
-(commit styl, tón, cokoliv). Z profilu + odpovědí VYGENERUJ
-`~/.claude/CLAUDE.md`. Pokud existuje, nabídni merge, ne přepis.
-Zkopíruj `claude/commands/`, `claude/skills/` do `~/.claude/`;
-`claude/settings.template.json` → `~/.claude/settings.json` (jen pokud neexistuje).
+## Step 3 — MCP servers
 
-### Krok 4b — status bar (bottom bar)
+Catalog with descriptions and keys: `mcps/README.md`. Offer a multiselect
+(all/none/individually) for standalone MCPs. **Module MCPs come with their
+module** — don't ask per item:
+- Obsidian/Power module → `obsidian-vault`.
+- Academic module → `semantic-scholar`, `research-hub`, `notebooklm`.
+Inform the user these are included; only change on request.
 
-Zeptej se: „Chceš custom status bar dole v terminálu?" Pokud ano, nabídni
-**multiselect prvků** (AskUserQuestion, multiSelect):
+Merge the chosen servers from `mcps/mcp-servers.json` into `~/.claude.json`
+(jq, preserve existing content). **Replace `~` paths in args (obsidian-vault,
+research-hub) with the user's absolute path** — MCP servers don't expand the
+tilde. At the end, list which `REPLACE_ME` keys the user must fill in and where.
 
-| Prvek | Conf klíč | Popis |
+## Step 4 — personalization
+
+Ask for: name/preferred address, response language, and any custom general rules
+(commit style, tone, anything). From the profile + answers, GENERATE
+`~/.claude/CLAUDE.md`. If it already exists, offer to merge, don't overwrite.
+Copy `claude/commands/`, `claude/skills/` into `~/.claude/`;
+`claude/settings.template.json` → `~/.claude/settings.json` (only if it doesn't exist).
+
+### Step 4b — status bar
+
+Ask: "Want a custom status bar at the bottom of the terminal?" If yes, offer a
+**multiselect of elements** (AskUserQuestion, multiSelect):
+
+| Element | Conf key | Description |
 |---|---|---|
-| model | SHOW_MODEL | název aktivního modelu |
-| context | SHOW_CONTEXT | progress bar kontextového okna + % + tokeny |
-| rate limity | SHOW_RATELIMITS | reálné 5h/7d limity z Anthropic API s časem resetu |
-| cena | SHOW_COST | útrata session v USD |
-| session timer | SHOW_TIMER | délka běhu session (⏱ 1h23m) |
-| git | SHOW_GIT | 2. řádek: složka + aktuální branch |
+| model | SHOW_MODEL | active model name |
+| context | SHOW_CONTEXT | context-window progress bar + % + tokens |
+| rate limits | SHOW_RATELIMITS | real 5h/7d limits from the Anthropic API with reset time |
+| cost | SHOW_COST | session spend in USD |
+| session timer | SHOW_TIMER | session runtime (⏱ 1h23m) |
+| git | SHOW_GIT | 2nd line: folder + current branch |
 
-Dále se zeptej na **styl barů** (BAR_STYLE): `blocks` █████░░░░░ (default),
-`smooth` ███▋░░ (jemnější), `dots` ●●●○○, `circle` ◔/◑/◕ (kompaktní kruhový
-indikátor). Barvy přebírají ANSI theme terminálu uživatele automaticky.
+Then ask for the **bar style** (BAR_STYLE): `blocks` █████░░░░░ (default),
+`smooth` ███▋░░ (finer), `dots` ●●●○○, `circle` ◔/◑/◕ (compact circular
+indicator). Colors follow the terminal's ANSI theme automatically.
 
-Pak: zkopíruj `claude/statusline.sh` → `~/.claude/statusline.sh` (chmod +x),
-vygeneruj `~/.claude/statusline.conf` (jen odškrtnuté=1, ostatní=0, + BAR_STYLE) a
-v `~/.claude/settings.json` nastav
-`"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}`.
-Pokud nechce bar, statusLine do settings nedávej.
+Then: copy `claude/statusline.sh` → `~/.claude/statusline.sh` (chmod +x),
+generate `~/.claude/statusline.conf` (checked=1, others=0, + BAR_STYLE), and set
+`"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}` in
+`~/.claude/settings.json`. If they don't want a bar, don't add statusLine.
 
-## Krok 5 — LaTeX (volitelný pack)
+### Step 4c — accuracy hooks (power profile)
 
-„Píšeš dokumenty/texty v LaTeXu?" → ano: instaluj dle `packs/latex/install.md`
-(per OS) a přidej pravidla z `packs/latex/rules.md` do uživatelova CLAUDE.md.
+Install the enforcement + memory hooks: copy `claude/hooks/` → `~/.claude/hooks/`
+(chmod +x), then wire them into `~/.claude/settings.json` (append to any existing
+hook arrays, don't replace):
+- `git-secret-scan.sh` → PreToolUse (matcher `Bash`)
+- `vault-commit-reminder.sh` → PostToolUse (matcher `Bash`)
+- `pre-compact-snapshot.sh` → PreCompact
+- `session-load.sh` → SessionStart
+- `session-persist.sh` → SessionEnd
 
-## Krok 6 — Academic (volitelný pack)
+These enforce: no secrets pushed, commit=vault-update reminder, pre-compact state
+preservation, and session memory load/save. Explain what each does.
 
-„Chceš akademický balíček (profesionální akademický tón + research dle
-PRISMA 2020)?" → ano: přidej `packs/academic/rules.md` + `packs/academic/prisma.md`
-do uživatelova CLAUDE.md (sekcí, ne celé soubory — odkazuj na ně).
-Pokud píše disertaci/teze/autoreferát, nabídni i `packs/academic/thesis-structure.md`
-(závazná struktura dle ČSN ISO 7144/690/214; pro jinou univerzitu upravit).
-Doporuč MCP: semantic-scholar, research-hub, notebooklm (pokud nevybral v kroku 3).
+## Step 5 — LaTeX (optional module)
 
-## Krok 7 — context management (jen power profil)
+"Do you write documents/texts in LaTeX?" → yes: install per `packs/latex/install.md`
+(per OS) and add the rules from `packs/latex/rules.md` to the user's CLAUDE.md.
 
-Podle `packs/context-management/`: nabídni založení globálního vaultu
-(`~/vault`, plugin claude-obsidian → „set up wiki"), vysvětli repo vaulty
-a graphify. Pokud uživatel chce, přidej do jeho CLAUDE.md memory pravidla
-z `profiles/power.md` § Memory.
+## Step 6 — Academic (optional module)
 
-## Krok 8 — shrnutí
+"Want the Academic module (professional academic tone + PRISMA 2020 research)?"
+This is a **single opt-in module** — if yes, install the whole bundle without
+asking item by item; just tell the user what's included:
+- add `packs/academic/rules.md` + `packs/academic/prisma.md` to their CLAUDE.md
+  (as sections that reference the files, not full copies);
+- add `packs/academic/thesis-structure.md` (institution-neutral; **ask the user
+  for their institution** and note that the structure should be adapted to their
+  institution's directive);
+- install the academic MCPs: `semantic-scholar`, `research-hub`, `notebooklm`
+  (these come with the module — informed, not asked).
 
-Vypiš: co je nainstalované, co zbývá ručně (přihlášení, API klíče, vault),
-a kde je dokumentace. Ověř funkčnost: `claude plugin list`, obsah
-`~/.claude.json`, existence `~/.claude/CLAUDE.md`.
+Only deviate from the bundle if the user explicitly asks to change something.
+
+## Step 7 — context management (power profile only)
+
+Per `packs/context-management/`: offer to create the global vault (`~/vault`,
+claude-obsidian plugin → "set up wiki"), explain repo vaults and graphify. If the
+user wants it, add the memory rules from `profiles/power.md` § Memory to their CLAUDE.md.
+
+## Step 8 — summary
+
+List: what's installed, what remains manual (login, API keys, vault), and where
+the docs are. Verify: `claude plugin list`, contents of `~/.claude.json`,
+existence of `~/.claude/CLAUDE.md`, and that `~/.claude/hooks/` is wired in settings.

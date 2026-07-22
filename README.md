@@ -1,38 +1,51 @@
 # claude-setup
 
-Importovatelný setup **Claude Code**, kde konfiguraci vede sám Claude jako
-rozhovor: profil (standard × power), pluginy, MCP servery, personalizovaná
-pravidla, LaTeX a akademický balíček. Skript instaluje jen minimum — o zbytek
-se s tebou domluví Claude.
+An importable **Claude Code** setup where Claude itself drives the
+configuration as a conversation: profile (standard × power), plugins, MCP
+servers, personalized rules, and optional modules (LaTeX, Academic). The
+script installs only the minimum — Claude works out the rest with you.
 
 ## Quickstart
 
 ```bash
 git clone https://github.com/ems038/claude-setup.git
 cd claude-setup
-./runme.sh          # nainstaluje základ + Claude Code a spustí ho
-# v Claudovi: „proveď setup"
+./runme.sh          # installs the base + Claude Code and launches it
+# in Claude: "run setup"
 ```
 
-## Co dostaneš
+## What you get
 
-- **Interview setup** — Claude se ptá (all/none/jednotlivě) a u každé volby
-  vysvětlí, k čemu je; nic se neinstaluje bez souhlasu
-- **2 profily**: `standard` (čistý Claude Code) × `power`
-  (Obsidian-for-Claude vaulty + graphify + caveman + review pipeline)
-- **Katalog 16 MCP** serverů s popisy a potřebnými klíči
-- **Packy**: LaTeX toolchain + pravidla, Academic (ISO 690, Q1/Q2 zdroje,
-  PRISMA 2020 research workflow), context management
-- **Latest verze** všeho — žádné piny
+- **Interview setup** — Claude asks (all/none/individually) and explains what
+  each choice is for; nothing is installed without your consent.
+- **2 profiles**: `standard` (clean Claude Code) × `power` (Obsidian-for-Claude
+  vaults + graphify + caveman + Definition-of-Done pipeline + enforcement hooks).
+- **Opt-in modules** — pick a module and its whole bundle installs as a unit;
+  you're only informed, not asked per item:
+  - **Obsidian/Power** → claude-obsidian + graphify + caveman plugins,
+    obsidian-vault MCP, and a `~/vault` skeleton.
+  - **Academic** → academic tone + PRISMA 2020 research workflow + thesis
+    structure, plus the semantic-scholar / research-hub / notebooklm MCPs.
+  - **LaTeX** → MacTeX toolchain + `.tex` working rules.
+- **Catalog of 16 MCP** servers with descriptions and required keys.
+- **Accuracy rules** — Definition of Done (code-simplifier → superpowers review
+  → done), a TDD contract, multi-perspective verify, commit=vault-update, and
+  deterministic enforcement hooks (secret-scan on push, session memory
+  save/load, pre-compact snapshot).
+- **Latest versions** of everything — no pins.
 
-Detailní mapa a flow: **[claude-setup.md](claude-setup.md)**
+Detailed map and flow: **[claude-setup.md](claude-setup.md)**
 
-## Filozofie
+## Philosophy
 
-1. **Vybírej, neinstaluj vše** — každý MCP/plugin stojí kontextové tokeny.
-2. **Paměť mimo kontext** — vaulty s indexy, ne nekonečné sessions.
-3. **Secrets mimo git** — configy mají `REPLACE_ME`, klíče jen v `~/.claude.json`.
-4. **Velká data mimo git** — HuggingFace datasety, git jen kód.
-5. **Stroj nesmí spadnout** — těžké procesy sekvenčně, s memory limity.
+1. **Choose, don't install everything** — every MCP/plugin costs context tokens.
+2. **Memory outside context** — vaults with indexes, not endless sessions.
+3. **Secrets out of git** — configs use `REPLACE_ME`; keys live only in `~/.claude.json`.
+4. **Large data out of git** — HuggingFace datasets; git holds only code.
+5. **Don't crash the machine** — heavy processes run sequentially, with memory limits.
+6. **Enforce, don't just advise** — rules that matter are backed by hooks.
 
+## Personalization
 
+The setup asks you for your name, preferred response language, and (for the
+Academic module) your institution — nothing personal is hardcoded in this repo.

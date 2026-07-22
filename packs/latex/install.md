@@ -1,11 +1,11 @@
-# LaTeX — toolchain a nastavení
+# LaTeX — toolchain and setup
 
-Setup pro psaní akademických textů (dizertace, články, smlouvy) s Claude.
+Setup for writing academic texts (dissertations, articles, contracts) with Claude.
 
-## Instalace
+## Installation
 
-**macOS:** `brew install --cask mactex` (plná distribuce — obsahuje vše níže
-včetně `latexmk` a `biber`). Menší varianta: `mactex-no-gui`.
+**macOS:** `brew install --cask mactex` (full distribution — includes everything
+below, including `latexmk` and `biber`). Smaller variant: `mactex-no-gui`.
 
 **Linux (Debian/Ubuntu):**
 ```bash
@@ -14,29 +14,29 @@ sudo apt install texlive-latex-base texlive-latex-extra texlive-latex-recommende
   texlive-lang-european texlive-xetex texlive-luatex texlive-pictures biber
 ```
 
-## Enginy — kdy který
+## Engines — which one when
 
-| Engine | Použití |
+| Engine | Use |
 |---|---|
-| `pdflatex` | výchozí, nejrychlejší; stačí pro běžné dokumenty |
-| `xelatex` | systémové fonty + plné UTF-8 (čeština, korejština…) — doporučeno pro vícejazyčné texty |
-| `lualatex` | jako xelatex + Lua skriptování; některé moderní šablony ho vyžadují |
+| `pdflatex` | default, fastest; fine for ordinary documents |
+| `xelatex` | system fonts + full UTF-8 (Czech, Korean…) — recommended for multilingual texts |
+| `lualatex` | like xelatex + Lua scripting; some modern templates require it |
 
-Bibliografie: **biblatex + biber** (ne starý bibtex).
+Bibliography: **biblatex + biber** (not the old bibtex).
 
-## Kompilace
+## Compilation
 
 ```bash
-latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex   # vše vyřeší sám (reruns, biber)
-latexmk -c                                                          # úklid pomocných souborů
+latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex   # resolves everything itself (reruns, biber)
+latexmk -c                                                          # clean up auxiliary files
 ```
 
-## Práce s Claude nad LaTeXem
+## Working with Claude on LaTeX
 
-- Claude umí číst i psát `.tex` přímo — drž kapitoly v samostatných souborech
-  (`chapters/01-intro.tex`…), main.tex jen `\input`uje; menší diffy, lepší kontext
-- Chybové logy: vlož jen relevantní část `main.log` (od prvního `!`)
-- `.gitignore` pro LaTeX: `*.aux *.bbl *.bcf *.blg *.fdb_latexmk *.fls *.log
+- Claude can read and write `.tex` directly — keep chapters in separate files
+  (`chapters/01-intro.tex`…), with main.tex just `\input`-ing them; smaller diffs, better context
+- Error logs: paste only the relevant part of `main.log` (from the first `!`)
+- `.gitignore` for LaTeX: `*.aux *.bbl *.bcf *.blg *.fdb_latexmk *.fls *.log
   *.out *.run.xml *.synctex.gz *.toc *.lof *.lot`
-- Velká binární data (obrázky generované ze skriptů, datasety) drž mimo git —
-  viz vzor HuggingFace dataset v hlavním README
+- Keep large binary data (images generated from scripts, datasets) out of git —
+  see the HuggingFace dataset pattern in the main README

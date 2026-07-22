@@ -1,64 +1,98 @@
-# claude-setup — referenční mapa
+# claude-setup — reference map
 
-Jak setup funguje: `runme.sh` nainstaluje jen základ + Claude Code (latest)
-a spustí `claude`. **Zbytek setupu vede Claude sám** jako rozhovor podle
-`CLAUDE.md` (root) — profily, pluginy, MCP, personalizace, packy.
+How the setup works: `runme.sh` installs only the base + Claude Code (latest)
+and launches `claude`. **Claude drives the rest of the setup** as a conversation
+following `CLAUDE.md` (root) — profile, plugins, MCP, personalization, modules.
 
 ## FLOW
 
 ```
 ./runme.sh
-   └── prerekvizity (git, jq, node) + Claude Code CLI → spustí claude
-        └── Claude (dle CLAUDE.md) se ptá:
-            0. doinstalovat balíky? (packages/Brewfile | packages-linux.sh)
-            1. PROFIL: standard × power (Obsidian+graphify+caveman)
-            2. PLUGINY: multiselect s popisy
-            3. MCP: multiselect s popisy + klíči → merge do ~/.claude.json
-            4. PERSONALIZACE: jméno, jazyk, pravidla → generuje ~/.claude/CLAUDE.md
-            5. LATEX pack? (install + pravidla)
-            6. ACADEMIC pack? (tón + PRISMA)
-            7. context management (power): vault ~/vault + repo vaulty
-            8. shrnutí + verifikace
+   └── prerequisites (git, jq, node) + Claude Code CLI → launches claude
+        └── Claude (per CLAUDE.md) asks:
+            0. install packages? (packages/Brewfile | packages-linux.sh)
+            1. PROFILE: standard × power (Obsidian + graphify + caveman + hooks)
+            2. PLUGINS: multiselect with descriptions
+               (power auto-includes the Obsidian bundle — informed, not asked)
+            3. MCP: multiselect with descriptions + keys → merge into ~/.claude.json
+               (module MCPs come with their module — informed, not asked)
+            4. PERSONALIZATION: name, language, rules → generates ~/.claude/CLAUDE.md
+            4b. status bar (elements + bar style)
+            4c. accuracy hooks: install ~/.claude/hooks + wire settings.json
+            5. LATEX module? (install + rules)
+            6. ACADEMIC module? (tone + PRISMA + thesis + academic MCPs, as one bundle)
+            7. context management (power): vault ~/vault + repo vaults
+            8. summary + verification
 ```
 
-## Mapa repa
+## Modules (opt-in, installed as a unit)
 
-| Cesta | Obsah |
+Pick a module and its whole bundle installs together. The installer is
+**informed** of what comes with it, not asked item by item — say so if you want
+to change something.
+
+| Module | What installs with it |
 |---|---|
-| `runme.sh` | bootstrap: základ + Claude Code, pak předá řízení Claudovi |
-| `CLAUDE.md` | onboarding instrukce pro Clauda (interview, krok za krokem) |
-| `packages/Brewfile` | macOS balíky, latest verze |
-| `packages/packages-linux.sh` | Debian/Ubuntu ekvivalent, ptá se po skupinách |
-| `profiles/standard.md` | minimální pravidla — základ uživatelova CLAUDE.md |
-| `profiles/power.md` | plná architektura: vaulty+indexy, graphify, caveman, review pipeline, pravidla pro agenty |
-| `mcps/README.md` | katalog 16 MCP: popis + potřebné klíče |
-| `mcps/mcp-servers.json` | sanitizované configy (REPLACE_ME) |
-| `packs/latex/` | install.md (per OS) + rules.md (pravidla .tex práce) |
-| `packs/academic/` | rules.md (akademický tón, ISO 690, Q1/Q2 zdroje) + prisma.md (PRISMA 2020) + thesis-structure.md (struktura disertace/tezí/autoreferátu dle ČSN ISO 7144/690/214) |
-| `packs/context-management/` | obsidian.md (vault struktura) + graphify.md |
-| `claude/` | settings.template.json, statusline.sh, commands/, skills/graphify |
+| **Obsidian / Power** | plugins: claude-obsidian, graphify, caveman · MCP: obsidian-vault · `~/vault` skeleton · memory + graphify rules |
+| **Academic** | rules (academic tone, ISO 690, Q1/Q2) + PRISMA 2020 + thesis-structure · MCP: semantic-scholar, research-hub, notebooklm |
+| **LaTeX** | MacTeX (or texlive) toolchain + `.tex` working rules |
 
-## Pluginy (pro krok 2 interview)
+## Repo map
 
-| Plugin | Marketplace | Popis |
+| Path | Contents |
+|---|---|
+| `runme.sh` | bootstrap: base + Claude Code, then hands control to Claude |
+| `CLAUDE.md` | onboarding instructions for Claude (interview, step by step) |
+| `packages/Brewfile` | macOS packages, latest versions |
+| `packages/packages-linux.sh` | Debian/Ubuntu equivalent, asks by group |
+| `profiles/standard.md` | minimal rules — base of the user's CLAUDE.md |
+| `profiles/power.md` | full architecture: vaults+indexes, graphify, caveman, Definition of Done, TDD, enforcement hooks, agent rules |
+| `mcps/README.md` | catalog of 16 MCPs: descriptions + required keys |
+| `mcps/mcp-servers.json` | sanitized configs (REPLACE_ME) |
+| `packs/latex/` | install.md (per OS) + rules.md (.tex working rules) |
+| `packs/academic/` | rules.md (academic tone, ISO 690, Q1/Q2) + prisma.md (PRISMA 2020) + thesis-structure.md (institution-neutral thesis/dissertation structure, ISO 7144/690/214 — adapt to your institution) |
+| `packs/context-management/` | obsidian.md (vault structure) + graphify.md |
+| `claude/` | settings.template.json, statusline.sh, hooks/, commands/, skills/graphify |
+| `claude/hooks/` | enforcement + memory hooks (secret-scan, vault-commit-reminder, pre-compact snapshot, session load/persist) |
+
+## Plugins (for interview step 2)
+
+| Plugin | Marketplace | Description |
 |---|---|---|
-| context7 | claude-plugins-official | aktuální dokumentace knihoven místo zastaralé paměti modelu |
-| code-review | claude-plugins-official | /code-review diff/PR — bugy, zjednodušení |
-| github | claude-plugins-official | PR/issues integrace |
-| superpowers | claude-plugins-official | workflow disciplína: brainstorming, TDD, plány, verifikace |
-| frontend-design | claude-plugins-official | kvalitnější frontend výstupy |
-| security-guidance | claude-plugins-official | bezpečnostní guidance |
-| pyright-lsp / typescript-lsp | claude-plugins-official | language servery |
-| claude-md-management | claude-plugins-official | audit a údržba CLAUDE.md |
-| code-simplifier | claude-plugins-official | agent na zjednodušení kódu |
-| huggingface-skills | claude-plugins-official | HF Hub: datasety, jobs, trénink |
-| stripe | claude-plugins-official | Stripe integrace best practices |
-| ralph-loop | claude-plugins-official | autonomní smyčka |
-| claude-obsidian | AgriciDaniel/claude-obsidian | vault paměť: /save, wiki, autoresearch |
-| caveman | JuliusBrussee/caveman | úsporná komunikace (~75 % méně tokenů) |
+| context7 | claude-plugins-official | up-to-date library docs instead of the model's stale memory |
+| code-review | claude-plugins-official | /code-review diff/PR — bugs, simplifications |
+| github | claude-plugins-official | PR/issue integration |
+| superpowers | claude-plugins-official | workflow discipline: brainstorming, TDD, plans, verification |
+| frontend-design | claude-plugins-official | higher-quality frontend output |
+| security-guidance | claude-plugins-official | security guidance |
+| pyright-lsp / typescript-lsp | claude-plugins-official | language servers |
+| claude-md-management | claude-plugins-official | audit and maintain CLAUDE.md |
+| code-simplifier | claude-plugins-official | code-simplification agent (Definition of Done step) |
+| huggingface-skills | claude-plugins-official | HF Hub: datasets, jobs, training |
+| stripe | claude-plugins-official | Stripe integration best practices |
+| ralph-loop | claude-plugins-official | autonomous loop |
+| claude-obsidian | AgriciDaniel/claude-obsidian | vault memory: /save, wiki, autoresearch (Obsidian module) |
+| caveman | JuliusBrussee/caveman | terse communication (~75% fewer tokens) (Obsidian module) |
 
-## Po setupu ručně
+## Accuracy rules (power profile)
+
+Baked into the generated CLAUDE.md and enforced by hooks:
+
+- **Definition of Done** (binding order): implement+tests → commit →
+  **code-simplifier on the commit → superpowers review → done**. Every plan ends
+  with this step.
+- **TDD contract**: test-first (RED→GREEN→REFACTOR), fix the code not the test,
+  show test output before "done".
+- **Multi-perspective verify** for hard/critical work: parallel skeptic sub-agents
+  (factual, security, consistency, redundancy) before the superpowers review.
+- **Commit = vault update**: repo changes → repo vault + index; cross-project → ~/vault.
+- **Enforcement hooks**: secret-scan blocks pushes with secrets; session load/save
+  memory persistence; pre-compact snapshot preserves the plan across compaction.
+- **Progress visibility**: downloads/long jobs stream live progress; never buffer
+  through tail.
+
+## After setup (manual)
 
 1. `claude` login, `gh auth login`
-2. API klíče (`REPLACE_ME` v `~/.claude.json`) — setup vypíše které
-3. Vault: „set up wiki" (power profil)
+2. API keys (`REPLACE_ME` in `~/.claude.json`) — the setup prints which ones
+3. Vault: "set up wiki" (power profile)

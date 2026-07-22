@@ -1,71 +1,124 @@
-# Profil: power — Obsidian-for-Claude architektura
+# Profile: power — Obsidian-for-Claude architecture
 
-Nadmnožina `standard.md`. Přidává: persistentní paměť (vaulty + indexy),
-graphify, caveman režim, review pipeline, pravidla pro agenty.
-Tyto sekce se (upravené o odpovědi uživatele) generují do `~/.claude/CLAUDE.md`.
+Superset of `standard.md`. Adds: persistent memory (vaults + indexes),
+graphify, caveman mode, a strict Definition of Done + verification pipeline,
+enforcement hooks, and agent rules. These sections (adapted to the user's
+answers) are generated into `~/.claude/CLAUDE.md`.
 
-## Memory — architektura vaultů
+## Memory — vault architecture
 
-Dvě vrstvy paměti, obě povinné udržovat:
+Two layers of memory, both mandatory to maintain:
 
-1. **Globální vault `~/vault`** (plugin claude-obsidian) — průřezové znalosti
-   napříč projekty. Struktura: `wiki/hot.md` (čti PRVNÍ, ~500 slov),
-   `wiki/index.md` (katalog), `wiki/log.md` (append-only, nové nahoru).
-2. **Repo vault `<repo>/vault/`** — projektová paměť (architecture, decisions,
-   gaps), verzovaná s repem. Každý projekt, na kterém se pracuje opakovaně,
-   ho má mít.
+1. **Global vault `~/vault`** (claude-obsidian plugin) — cross-project
+   knowledge. Structure: `wiki/hot.md` (read FIRST, ~500 words),
+   `wiki/index.md` (catalog), `wiki/log.md` (append-only, newest on top).
+2. **Repo vault `<repo>/vault/`** — project memory (architecture, decisions,
+   gaps), versioned with the repo. Every repeatedly-touched project should have one.
 
-### Pravidla aktualizace memory
+### Memory update rules
 
-- Nový poznatek s přesahem přes projekty → globální vault (`/save`).
-- Projektové rozhodnutí/architektura → repo vault, commitovat s kódem.
-- **Indexy jsou povinné:** po každém zápisu aktualizuj `wiki/index.md`
-  (globální) resp. index repo vaultu; CLAUDE.md projektu má obsahovat
-  navigační index do repo vaultu (kde co hledat).
-- Nikdy nespoléhej na paměť konverzace — ověřuj proti vaultu a primárním
-  zdrojům (source-of-truth hierarchie: vault → primární dokumenty → docs).
-- Zastaralé záznamy opravuj/maž při nálezu, ne „někdy potom".
+- New cross-project insight → global vault (`/save`).
+- Project decision/architecture → repo vault, committed with the code.
+- **Commit = vault update (mandatory):** every `git commit` must have a matching
+  memory update. Repo-specific changes → `<repo>/vault/` + its index + the
+  navigation index in the repo's CLAUDE.md. Cross-project changes → global
+  `~/vault` (`/save`) + `wiki/index.md`. A commit without the corresponding
+  vault/index update is incomplete (the `vault-commit-reminder` hook nudges this).
+- **Indexes are mandatory:** after every write, update `wiki/index.md` (global)
+  or the repo vault's index.
+- Never rely on conversation memory — verify against the vault and primary
+  sources (source-of-truth hierarchy: vault → primary documents → docs).
+- Fix/delete stale entries when found, not "later".
 
 ## Graphify
 
-- `/graphify <cesta>` → knowledge graph do `graphify-out/` (HTML + JSON +
-  Obsidian notes). Hook přestavuje AST vrstvu při commitu automaticky;
-  sémantickou vrstvu obnovuj `/graphify . --update` po větších změnách docs.
-- `graphify-out/notes/` lze ingestovat do vaultu.
+- `/graphify <path>` → knowledge graph into `graphify-out/` (HTML + JSON +
+  Obsidian notes). A hook rebuilds the AST layer on commit automatically;
+  refresh the semantic layer with `/graphify . --update` after larger doc changes.
+- `graphify-out/notes/` can be ingested into the vault.
 
-## Komunikace — caveman
+## Communication — caveman
 
-Plugin caveman: úsporný režim odpovědí (~75 % méně tokenů, plná technická
-přesnost). Vypnutí: „stop caveman". Kód, commity a bezpečnostní varování
-vždy normálně.
+The caveman plugin: terse response mode (~75% fewer tokens, full technical
+accuracy). Disable with "stop caveman". Code, commits and security warnings
+are always in full.
 
-## Review pipeline (před merge/dokončením)
+## Planning
 
-1. `/code-review` na diff (bugy, korektnost) — u větších celků „superreview":
-   vyšší effort level, případně `ultra` (cloud multi-agent).
-2. **code-simplifier** agent na zjednodušení při zachování funkce.
-3. `/security-review` u změn dotýkajících se vstupů, auth, dat.
-4. Verifikace před tvrzením „hotovo": spustit testy/build, ukázat výstup
-   (superpowers: verification-before-completion).
+- Non-trivial work: plan first (superpowers: brainstorming → writing-plans),
+  then code. Plan = steps, affected files, risks; check off checkpoints as you go.
+- **Every plan MUST have the "Definition of Done" pipeline (below) as its last
+  step.** Without it a plan is incomplete — write it into the plan explicitly.
 
-## Plánování
+## Definition of Done — binding order
 
-- Netriviální práce: nejdřív plán (superpowers: brainstorming → writing-plans),
-  až pak kód. Plán = kroky, dotčené soubory, rizika.
-- Plány s checkpointy; průběžně odškrtávat, ne převyprávět na konci.
+A task/plan is "done" ONLY after this sequence completes successfully, not before:
 
-## Agenti a zdroje stroje
+1. **Implementation + tests** per the TDD contract (below).
+2. **Commit** the changes (Conventional Commits).
+3. **code-simplifier agent** runs ON the commit — simplify while preserving behavior.
+4. **superpowers review** (verification-before-completion) runs AFTER code-simplifier.
+5. The task is `done` **only when that last superpowers review has run and passed.**
 
-- **Agent spawning nesmí zahltit paměť stroje:** neparalelizuj těžké procesy
-  (uploady GB souborů, buildy, indexace) — sekvenčně, s limity.
-- Dlouhé/těžké úlohy: `systemd-run --user -p MemoryMax=…` nebo aspoň
-  `nohup` + omezený počet workerů; proces musí přežít pád session a nesmět
-  session zabít (OOM killer zabíjí celý cgroup terminálu).
-- Subagenty používej pro čtení/výzkum (levné), ne hromadně pro těžké exekuce.
-- Před spuštěním více agentů: odhadni RAM/kontext dopad; při pochybách jeden.
+The order is binding: **code-simplifier → superpowers review → done.**
+Never mark a task/plan complete before step 5. This step belongs in EVERY plan.
+
+Additionally as needed: `/code-review` on the diff (large changes → higher effort
+level, or `ultra` for cloud multi-agent), `/security-review` for changes touching
+inputs, auth, or data.
+
+### Multi-perspective verify (hard/critical changes)
+
+BEFORE step 4, spawn parallel **skeptic sub-agents**, each from a different lens —
+factual correctness, security, consistency with existing code/decisions,
+redundancy/duplication. Independent verification beats a single linear pass.
+Resolve findings before the superpowers review.
+
+## TDD / testing contract
+
+- For code: **test first** — RED (test fails) → GREEN (minimal implementation) →
+  REFACTOR. Only then extend.
+- When a test fails, **fix the implementation, not the test** (unless the test
+  itself is provably wrong).
+- Before "done": **run tests/build and show the output** — don't claim "done"
+  without evidence.
+- Coverage: cover the critical paths (unit + integration; e2e for user flows).
+  Research/script code: at least a smoke test + a reproducible run (seed, pinned deps).
+
+## Review pipeline (recap, before merge/completion)
+
+1. Implement with tests → commit.
+2. **code-simplifier** on the commit.
+3. **superpowers review** — the final gate; done only on success.
+4. `/security-review` when inputs/auth/data are involved.
+
+## Agents & machine resources
+
+- **Agent spawning must not exhaust machine memory:** don't parallelize heavy
+  processes (GB uploads, builds, indexing) — run them sequentially, with limits.
+- Long/heavy jobs: `systemd-run --user -p MemoryMax=…` (Linux) or at least
+  `nohup` + a bounded worker count; the process must survive a session crash and
+  must not kill the session (the OOM killer targets the terminal's whole cgroup).
+- Use sub-agents for reading/research (cheap), not en masse for heavy execution.
+- Before spawning multiple agents: estimate RAM/context impact; when in doubt, one.
+
+## Enforcement hooks (installed into ~/.claude/hooks + settings.json)
+
+Deterministic hooks turn advisory rules into guaranteed ones (see `claude/hooks/`):
+
+- `git-secret-scan` (PreToolUse/Bash) — blocks `git push` if the outgoing diff
+  contains likely secrets.
+- `vault-commit-reminder` (PostToolUse/Bash) — after `git commit`, injects the
+  commit=vault-update + Definition-of-Done reminder.
+- `pre-compact-snapshot` (PreCompact) — snapshots the transcript and preserves the
+  active plan/decisions across auto-compaction.
+- `session-load` (SessionStart) — loads `~/vault/wiki/hot.md` + the repo vault
+  index + the last snapshot into context.
+- `session-persist` (SessionEnd) — prepends a session marker to the vault log and
+  queues `~/.claude/learn-queue.md` for pattern extraction (continuous learning).
 
 ## Data
 
-- Velká data (datasety, checkpointy, modely) → HuggingFace dataset
-  (private), git jen kód + malé artefakty; do README datasetu restore návod.
-- `.gitignore` před prvním commitem: venv, cache, buildy, data, `.env`.
+- Large data (datasets, checkpoints, models) → private HuggingFace dataset;
+  git holds only code + small artifacts, with a restore guide in the dataset README.
+- `.gitignore` before the first commit: venv, cache, builds, data, `.env`.
