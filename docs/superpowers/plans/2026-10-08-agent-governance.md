@@ -23,6 +23,7 @@
 - Test scope (Matej, 2026-10-08): automated tests only for enforcement code — governor guards, spawn rules, watchdog, manager, decisions/pause, task gate hook — plus one smoke mount test per pane. Skip the test steps for markdown, installer, UI atoms/boundaries, encoder and usage report; those are covered by the run gate (simplifier → review panel → verify).
 - Watchdog thresholds: turns ≥ 70 % of maxTurns; agent tokens ≥ 70 % of role budget; phase tokens ≥ 80 % of phase budget; context > 150,000 tokens; same normalized command ≥ 4×; 8 turns without a file write.
 - Incident packet ≤ 12,000 characters (~3k tokens).
+- Mods rule (validator, 2026-10-08): `$` never crosses an import. Every `$.noun.event(...)` call lives in `hooks/register.ts` (or a function declared in that file); `src/*` modules stay pure and receive data or results, never `$` or `$.fs`/`$.ui`. Where a later task's code passes `$`, `$.fs` or a `$`-calling closure into a `src/*` function (`loadHeader`, `appendIncident`, `assess`, `refreshFiles`), move that function into `register.ts` and keep the pure part in `src`. Every gating hook (`agent.spawn`, `tool.call`, `command.run`, `prompt.submit`) ends with `.catch(failOpen)`.
 - Phase header file: `.superpowers/runs/current-phase.json` in the project root; governor is passive when it is absent or `approved_by_matej` is not `true`.
 
 ## Review Focus
@@ -1900,6 +1901,8 @@ Run: `claude plugin test packs/agent-governance/plugins/agent-governor`
 Expected: PASS.
 
 ### Task 6.4: Wire watchdog, manager and pause into the mod
+
+> Note (after the Phase 5 security gate, 2026-10-08): start from the hardened `hooks/register.ts` committed in Phase 5 — keep its guards (fail-closed commit/escape/MCP/run-header checks, composer-only ralph token cleared on `turn.complete`, `headerError` spawn denial, model override only for managed agents, `.catch(failOpen)` everywhere) and add the ledger, watchdog and pause on top. Two review items land here: pass the real `runtime.ledger.phaseTokens` to `spawnDecision`, and wire `allowedPaths`/`matchesGlob` (already rejects `..`) into the scope trigger. Deferred, not in this plan: a git `reference-transaction` hook as a hard backstop for subagent commits.
 
 **Files:**
 - Modify: `plugins/agent-governor/hooks/register.ts`
