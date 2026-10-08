@@ -40,6 +40,58 @@ and only change it if they say so.
 
 Install with: `claude plugin marketplace add <mp>` + `claude plugin install <p>@<mp>`.
 
+### Step 2b — caveman intensity (only if caveman installed)
+
+Caveman ships with the power/Obsidian bundle. It's a terse output mode: an
+always-on `SessionStart` hook re-injects the ruleset every session, so once you
+pick a level it stays active in **every** session until you say "stop caveman".
+Ask the user which intensity they want (AskUserQuestion) — describe each and
+show the approximate savings. Numbers are **output-token** reductions (measured
+by the plugin; session-level total lands ~14–21% since input/context dwarf
+output). See `profiles/power.md` § Communication for the full table + examples.
+
+| Level | What it does | ~Output saving |
+|---|---|---|
+| **off** | Don't persist any default; caveman only when asked | 0% |
+| **lite** | Drop filler/hedging, keep articles + full sentences. Professional, tight | ~20–35% |
+| **full** (recommended) | Classic caveman: drop articles, fragments OK, short synonyms, no tool-call narration | **~65%** (measured avg, 22–87%) |
+| **ultra** | Strip conjunctions, one word when one word enough, state each fact once | ~75–85% |
+
+(There are also `wenyan-*` classical-Chinese levels for 80–90% char reduction —
+mention only if the user writes Chinese.) Code, commits, security warnings and
+irreversible-action confirmations are **always** written in full at every level.
+
+**Make it always-on at the chosen level:** write the user-level caveman config
+so the SessionStart hook picks it up every session. Create
+`~/.config/caveman/config.json` (or `$XDG_CONFIG_HOME/caveman/config.json` if
+set) with `{"defaultMode": "<level>"}`. Resolution order the hook uses:
+`CAVEMAN_DEFAULT_MODE` env → repo `.caveman/config.json` → this user config. If
+the user picked **off**, don't write the file (caveman then activates only on
+request). Confirm to the user it will now start automatically every session.
+
+**Validate caveman actually works (mandatory — don't skip):** after writing the
+config, prove the plugin loads, persists the right level, and answers correctly.
+Run and show the user each result:
+
+1. **Installed:** `claude plugin list | grep -i caveman` → expect `caveman@caveman`.
+2. **Persisted level:** `cat ~/.config/caveman/config.json` → `defaultMode`
+   equals the chosen level.
+3. **Activation hook fires with the right level** (resolve the installed hook,
+   run it with no env so it reads the config):
+   ```bash
+   HOOK=$(ls ~/.claude/plugins/cache/caveman/caveman/*/src/hooks/caveman-activate.js | head -1)
+   node "$HOOK" | head -1          # expect: CAVEMAN MODE ACTIVE — level: <chosen>
+   cat ~/.claude/.caveman-active   # flag file == <chosen level>
+   ```
+4. **Answers correctly (behavioral smoke test):** confirm this very session's
+   SessionStart already carries the `CAVEMAN MODE ACTIVE` banner and your replies
+   are terse (articles/filler dropped) — and that code/security/commit output is
+   still full. If the banner is absent or replies are verbose, caveman is NOT
+   active: re-check the plugin install and config, then re-run steps 1–3.
+
+Only report caveman as set up once steps 1–4 pass. If the user chose **off**,
+validate instead that no `defaultMode` is persisted and the hook emits no banner.
+
 ## Step 3 — MCP servers
 
 Catalog with descriptions and keys: `mcps/README.md`. Offer a multiselect
@@ -129,4 +181,7 @@ user wants it, add the memory rules from `profiles/power.md` § Memory to their 
 
 List: what's installed, what remains manual (login, API keys, vault), and where
 the docs are. Verify: `claude plugin list`, contents of `~/.claude.json`,
-existence of `~/.claude/CLAUDE.md`, and that `~/.claude/hooks/` is wired in settings.
+existence of `~/.claude/CLAUDE.md`, that `~/.claude/hooks/` is wired in settings,
+and (if caveman installed) that the Step 2b validation passed — `defaultMode`
+persisted in `~/.config/caveman/config.json` and the activation hook emits the
+`CAVEMAN MODE ACTIVE — level: <chosen>` banner.

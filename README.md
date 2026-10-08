@@ -22,8 +22,9 @@ cd claude-setup
   vaults + graphify + caveman + Definition-of-Done pipeline + enforcement hooks).
 - **Opt-in modules** — pick a module and its whole bundle installs as a unit;
   you're only informed, not asked per item:
-  - **Obsidian/Power** → claude-obsidian + graphify + caveman plugins,
-    obsidian-vault MCP, and a `~/vault` skeleton.
+  - **Obsidian/Power** → claude-obsidian + graphify + caveman plugins
+    (setup asks your caveman intensity — lite/full/ultra — and persists it so
+    it's on in every session), obsidian-vault MCP, and a `~/vault` skeleton.
   - **Academic** → academic tone + PRISMA 2020 research workflow + thesis
     structure, plus the semantic-scholar / research-hub / notebooklm MCPs.
   - **LaTeX** → MacTeX toolchain + `.tex` working rules.

@@ -39,9 +39,40 @@ Two layers of memory, both mandatory to maintain:
 
 ## Communication — caveman
 
-The caveman plugin: terse response mode (~75% fewer tokens, full technical
-accuracy). Disable with "stop caveman". Code, commits and security warnings
-are always in full.
+The caveman plugin: terse response mode, full technical accuracy. An always-on
+`SessionStart` hook re-injects the ruleset every session, so the chosen level
+stays active in **every** session until you say "stop caveman" / "normal mode".
+Code, commits, security warnings and irreversible-action confirmations are
+always written in full.
+
+**Intensity levels** (savings are *output-token* reductions measured by the
+plugin; session-level total is smaller, ~14–21%, because input/context dwarf
+output):
+
+| Level | What changes | ~Output saving |
+|---|---|---|
+| **lite** | Drop filler/hedging, keep articles + full sentences. Professional, tight | ~20–35% |
+| **full** (default) | Classic caveman: drop articles, fragments OK, short synonyms, no tool-call narration, no decorative tables/emoji | **~65%** (measured avg, range 22–87%) |
+| **ultra** | Strip conjunctions when cause/effect stays clear, one word when one enough, state each fact once | ~75–85% |
+| **wenyan-\*** | Classical Chinese register (lite/full/ultra), 80–90% char reduction | only if you write Chinese |
+
+Example — "Why does the React component re-render?"
+- lite: "Your component re-renders because you create a new object reference each render. Wrap it in `useMemo`."
+- full: "New object ref each render. Inline object prop = new ref = re-render. Wrap in `useMemo`."
+- ultra: "Inline obj prop, new ref, re-render. `useMemo`."
+
+**Set the persistent default level:** the hook resolves it from
+`CAVEMAN_DEFAULT_MODE` env → repo `.caveman/config.json` → user
+`~/.config/caveman/config.json` (`{"defaultMode": "<level>"}`). Switch ad-hoc
+in a session with `/caveman lite|full|ultra`. Switch off with "stop caveman".
+
+**Caveman must be validated, not assumed.** At setup and on doubt, confirm it
+actually works: (1) `claude plugin list` shows `caveman@caveman`; (2)
+`~/.config/caveman/config.json` holds the intended `defaultMode`; (3) the
+`caveman-activate.js` SessionStart hook emits `CAVEMAN MODE ACTIVE — level:
+<chosen>` and writes `~/.claude/.caveman-active`; (4) replies actually come back
+terse while code/security/commit output stays full. If the session shows no
+banner or replies are verbose, caveman is not active — fix before relying on it.
 
 ## Planning
 

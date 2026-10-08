@@ -14,6 +14,8 @@ following `CLAUDE.md` (root) — profile, plugins, MCP, personalization, modules
             1. PROFILE: standard × power (Obsidian + graphify + caveman + hooks)
             2. PLUGINS: multiselect with descriptions
                (power auto-includes the Obsidian bundle — informed, not asked)
+            2b. caveman intensity (if installed): lite/full/ultra/off + savings %,
+                persisted to ~/.config/caveman/config.json → always-on every session
             3. MCP: multiselect with descriptions + keys → merge into ~/.claude.json
                (module MCPs come with their module — informed, not asked)
             4. PERSONALIZATION: name, language, rules → generates ~/.claude/CLAUDE.md
@@ -33,7 +35,7 @@ to change something.
 
 | Module | What installs with it |
 |---|---|
-| **Obsidian / Power** | plugins: claude-obsidian, graphify, caveman · MCP: obsidian-vault · `~/vault` skeleton · memory + graphify rules |
+| **Obsidian / Power** | plugins: claude-obsidian, graphify, caveman (intensity asked, persisted always-on) · MCP: obsidian-vault · `~/vault` skeleton · memory + graphify rules |
 | **Academic** | rules (academic tone, ISO 690, Q1/Q2) + PRISMA 2020 + thesis-structure · MCP: semantic-scholar, research-hub, notebooklm |
 | **LaTeX** | MacTeX (or texlive) toolchain + `.tex` working rules |
 

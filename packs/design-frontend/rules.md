@@ -23,6 +23,29 @@ design-motion-principles (motion) → /impeccable audit (verify) → humanizer (
 Skills complement each other — ui-ux-pro-max is a database, impeccable is a workflow,
 taste is a shortcut. Never run taste and impeccable on the same component simultaneously.
 
+## Component architecture — Atomic Design (binding, ALL repos and projects)
+
+Every UI codebase (any framework) is structured by Brad Frost's Atomic Design.
+No exceptions per project; deviations only on Matej's explicit instruction.
+
+| Level | What | May import | Data / side effects |
+|---|---|---|---|
+| `atoms/` | smallest primitives — Button, Icon, Label, Input, StatusDot, Sparkline | nothing from components (tokens + utils only) | none — pure, props-driven |
+| `molecules/` | small groups of atoms with one job — MetricValue, SkillTile, TaskItem | atoms | none |
+| `organisms/` | distinct UI sections — TopBar, VitalsPanel, WorkflowGrid | atoms, molecules | none — data arrives via props |
+| `templates/` | page layouts with named slots, no real content | organisms and below | none |
+| `pages/` (routes) | template + real data | anything | ONLY here: data fetching, stores, side effects |
+
+Rules:
+- Folder layout `src/components/{atoms,molecules,organisms,templates}/` + `src/pages/`;
+  one folder per component (`Name.tsx`, `Name.test.tsx`, `index.ts`).
+- Imports go strictly downward — enforce with lint (`eslint-plugin-boundaries` or
+  equivalent `no-restricted-imports`); an upward import is a build error, not a nit.
+- Styling only through design tokens; no raw colors/spacing in any level.
+- Tests per level: atoms/molecules render + a11y, organisms interaction, pages integration.
+- Image-to-code / reference screenshots: decompose into an atomic inventory
+  (atoms → pages) BEFORE writing code; build bottom-up.
+
 ## Frontend library registry (binding — check before adding any UI dependency)
 
 ### UI component libraries (pick ONE primary per project)
