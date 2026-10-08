@@ -334,6 +334,7 @@ object.
 | S2 | Does agents-observe expose per-agent tokens over a local API? | parse subagent transcripts in the mod |
 | S3 | Does `agent.spawn` expose agent type and name to match `<role>·<task>`? | enforce names in `phase-run.js` only |
 | S4 | Is Claude Code ≥ 2.1.287 installed and do mods load next to existing plugins? | update first |
+| S5 | Input shapes of TaskCreate / TaskUpdate / TodoWrite (`/plugin-types`) and the agent-team task file format | progress band reads the known fields defensively |
 
 ## 16. Rollout (implementation plan phases, ≤ 10)
 
@@ -343,7 +344,7 @@ object.
 4. `phase-run.js` workflow.
 5. Governor mod: spawn rules, commit ban, ralph guard, scope guard.
 6. Manager: watchdog + incident packet + pause dialog.
-7. agents-observe install + agent-board pane.
+7. Observability and UX mods: agents pane (reference design), task progress band, files pane, cache-tax, you-should-know, agents-observe, usage report.
 8. Design & motion roster (designer, motion-designer, design-reviewer + skills install).
 9. TEAM mode (alias, lead, hooks).
 10. Calibration on SP3a Phase 4 + Definition of Done.
@@ -354,3 +355,26 @@ Recorded per prompt in `UPSTREAM.md` (repo, commit, license): Anthropic official
 (`claude-plugins-official`), Everything Claude Code (MIT), superpowers, Compound
 Engineering (checklists), forrestchang/andrej-karpathy-skills, HyperFrames (Apache 2.0),
 Remotion skills (Remotion license: free for individuals and small companies).
+
+## 18. UX mods (added 2026-10-08, Matej)
+
+References: `packs/agent-governance/docs/references/files-pane.png`,
+`packs/agent-governance/docs/references/agents-pane.jpg`.
+
+| Mod | Source | Behavior |
+|---|---|---|
+| **cache-tax** | third-party, karanb192/cache-tax (MIT, threat model published) — installed as is | cold-send guard on (default `refuse` once with the estimated rewrite cost); keep-warm only on demand (`/keepwarm 90m`), never `/keepwarm always`, because every ping costs a cache read |
+| **you-should-know** | built-in `cc-plugin-you-should-know@builtin` | enabled with `/plugin enable cc-plugin-you-should-know@builtin`; it runs a side agent, so calibration (Phase 10) measures its share in `/usage` and Matej decides whether it stays on |
+| **Files pane** (`files`) | own, in agent-governor | right-side pane like the reference: "right now" card (Claude is reading/editing `<file>` in `<dir>`), git branch + dirty summary, legend (read / edited / not committed), find box, buttons (Refresh, Collapse all, Show sizes, Up a folder, Back to project, Hide hidden files), "Claude touched" list with Reading/Edited chips, file tree |
+| **Task progress band** | own, in agent-governor | band above the prompt for a single (non-agent) task list: title, `Tasks n/m`, bar, percent; fed by the main loop's TaskCreate/TaskUpdate/TodoWrite calls; hidden when no task list exists |
+| **Agents pane** (`agent-board`, redesigned) | own, in agent-governor | the reference layout for workflow and TEAM runs: header cards Cost ≈ / Tokens / Time; groups Running / Finished / Planned (planned = phase-header tasks not yet spawned, with "after …" dependencies); per agent: task title, weight label (light / medium / careful / heavy from effort), model · effort, step `x/y · current step` (from the agent's own task list), `ctx %`, tokens, ≈ cost, elapsed time, progress bar, role sprite; incident log and dashboard link at the bottom |
+
+Cost is an estimate from per-model list prices × the usage that `turn.step` reports
+(cache reads, cache writes, input, output priced separately). Prices live in one table
+(`src/cost.ts`) filled from the `claude-api` skill's pricing reference at
+implementation time.
+
+UI structure inside the mod follows Atomic Design: `src/ui/atoms` (chip, bar, sprite,
+stat card), `src/ui/molecules` (agent row, file row, legend), `src/ui/organisms` (agents
+pane, files pane, progress band); render hooks only compose organisms with data from
+pure models (`src/models/*`), which carry the tests.
