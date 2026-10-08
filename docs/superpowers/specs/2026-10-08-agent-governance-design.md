@@ -255,8 +255,7 @@ and tested with `claude plugin test` before install.
   - Agent rows: `<role>·<task>`, model, turns / maxTurns, tokens / budget, context,
     state; colored by watchdog level.
   - Incident log: last 5 incidents with Matej's decision.
-- Data: agent identity and turns from mod events; tokens from the agents-observe local
-  API, polled at most once per 5 s via `$.http.fetch`.
+- Data: agent identity, turns and tokens from mod events (`agent.spawn`, `turn.step` usage) for subagents, teammates and workflow agents; agents-observe is the browser dashboard, linked from the pane. Task steps need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (task tools are off by default on Opus 5.5 / Sonnet 5.5).
 - The existing statusline stays; claude-hud is not needed.
 
 ## 11. Motion designer

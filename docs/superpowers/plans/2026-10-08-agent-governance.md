@@ -957,7 +957,7 @@ Expected: FAIL (cannot resolve `../src/names.ts`).
 
 `.claude-plugin/plugin.json`:
 ```json
-{ "name": "agent-governor", "version": "0.1.0", "description": "Agent governance: guards, watchdog, manager incidents, agent-board pane" }
+{ "name": "agent-governor", "version": "0.1.0", "description": "Agent governance: guards, watchdog, manager incidents, agent-board pane", "author": { "name": "Matej Hirnšal" } }
 ```
 `hooks/hooks.json`:
 ```json
@@ -1365,6 +1365,16 @@ export function register(on: On): void {
 }
 ```
 (`spawnDecision` receives the phase token total in Task 6.4.)
+
+Gating hooks (`agent.spawn`, `tool.call`) need an error handler or `claude plugin validate --strict` fails ("gating hook without .catch"). Governance fails open — a bug in the mod must never block Matej's work — and says so once per session:
+```typescript
+let warned = false
+function failOpen($: { ui: { toast: (t: string) => void } }, e: unknown, next: (e: never) => unknown) {
+  if (!warned) { warned = true; try { $.ui.toast('agent-governor: hook error, governance off for this call') } catch { /* no surface */ } }
+  return next(e as never)
+}
+```
+Append `.catch(failOpen)` to the `on('agent.spawn', …)` and `on('tool.call', …)` registrations (here and in Task 6.4).
 
 - [ ] **Step 5: Run the tests to verify they pass**
 
