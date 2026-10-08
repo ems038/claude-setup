@@ -1,0 +1,33 @@
+import { expect, test } from 'bun:test'
+import { ROSTER } from '../plugins/agent-governor/src/roster.ts'
+
+const dir = new URL('../agents/', import.meta.url)
+
+function frontmatter(text: string): Record<string, string> {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n/)
+  if (!m) throw new Error('no frontmatter')
+  const out: Record<string, string> = {}
+  for (const line of m[1].split('\n')) {
+    const i = line.indexOf(':')
+    if (i > 0 && !line.startsWith(' ')) out[line.slice(0, i).trim()] = line.slice(i + 1).trim()
+  }
+  return out
+}
+
+for (const [role, spec] of Object.entries(ROSTER)) {
+  test(`${role}.md matches ROSTER`, async () => {
+    const text = await Bun.file(new URL(`${role}.md`, dir)).text()
+    const fm = frontmatter(text)
+    expect(fm.name).toBe(role)
+    expect(fm.model).toBe(spec.model)
+    expect(fm.effort).toBe(spec.effort)
+    expect(Number(fm.maxTurns)).toBe(spec.maxTurns)
+    expect(text).not.toMatch(/PROACTIVELY|MUST BE USED/i)
+    expect(text).toContain('## Output contract')
+    if (!spec.canWrite) expect(fm.tools ?? '').not.toMatch(/\b(Edit|Write)\b/)
+  })
+}
+
+test('security roles never run on sonnet or haiku', () => {
+  for (const r of ['security-reviewer', 'code-reviewer']) expect(ROSTER[r].model).toBe('opus')
+})

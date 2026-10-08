@@ -101,6 +101,14 @@ BE USED" auto-delegation phrases, our output contract (status, files, one-line t
 summary, concerns, max 15 lines), Edit tool for edits (no heredoc rewrites), commit ban.
 `maxTurns` values are starting points, recalibrated after the first phase.
 
+### Model policy (Matej, 2026-10-08 — supersedes the model column below)
+
+opus for every role, effort at least `medium` (planner, simplifier, code-reviewer,
+security-reviewer `high`; implementer, spec-reviewer, fixer, test-analyst,
+failure-hunter `medium`). sonnet `low` only for `explorer` (search) and `mechanic`
+(new role: mechanical changes whose content is fully specified — translations,
+renames, dictated rewrites). Source of truth: `src/roster.ts`.
+
 ### Engineering
 
 | Role | Prompt source | Model | effort | maxTurns | Tools | Skills / MCP |

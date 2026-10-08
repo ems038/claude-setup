@@ -19,7 +19,8 @@
 - Every commit has a vault update: one line on top of `~/vault/wiki/log.md` and the "hot" entry in `~/vault/wiki/hot.md`.
 - Max 10 phases (this plan has 10).
 - Agent names: `<role>·<task>` with U+00B7 MIDDLE DOT, task id `T<n>` (task) or `P<n>` (phase gate).
-- Models per role exactly as `ROSTER` in Task 5.1; security work never on sonnet.
+- Models per role exactly as `src/roster.ts` (model policy, spec §5): opus everywhere, effort ≥ medium; sonnet low only for `explorer` and `mechanic`.
+- Test scope (Matej, 2026-10-08): automated tests only for enforcement code — governor guards, spawn rules, watchdog, manager, decisions/pause, task gate hook — plus one smoke mount test per pane. Skip the test steps for markdown, installer, UI atoms/boundaries, encoder and usage report; those are covered by the run gate (simplifier → review panel → verify).
 - Watchdog thresholds: turns ≥ 70 % of maxTurns; agent tokens ≥ 70 % of role budget; phase tokens ≥ 80 % of phase budget; context > 150,000 tokens; same normalized command ≥ 4×; 8 turns without a file write.
 - Incident packet ≤ 12,000 characters (~3k tokens).
 - Phase header file: `.superpowers/runs/current-phase.json` in the project root; governor is passive when it is absent or `approved_by_matej` is not `true`.
@@ -401,15 +402,16 @@ export type RoleSpec = {
 
 export const ROSTER: Record<string, RoleSpec> = {
   planner: { model: 'opus', effort: 'high', maxTurns: 40, budgetTokens: 4_000_000, canWrite: false, taskScoped: false },
-  explorer: { model: 'haiku', effort: 'low', maxTurns: 15, budgetTokens: 1_000_000, canWrite: false, taskScoped: true },
-  implementer: { model: 'sonnet', effort: 'medium', maxTurns: 60, budgetTokens: 6_000_000, canWrite: true, taskScoped: true },
-  'spec-reviewer': { model: 'sonnet', effort: 'medium', maxTurns: 25, budgetTokens: 1_500_000, canWrite: false, taskScoped: true },
-  fixer: { model: 'sonnet', effort: 'medium', maxTurns: 30, budgetTokens: 2_000_000, canWrite: true, taskScoped: true },
-  simplifier: { model: 'sonnet', effort: 'medium', maxTurns: 40, budgetTokens: 3_000_000, canWrite: true, taskScoped: false },
+  explorer: { model: 'sonnet', effort: 'low', maxTurns: 15, budgetTokens: 1_000_000, canWrite: false, taskScoped: true },
+  mechanic: { model: 'sonnet', effort: 'low', maxTurns: 30, budgetTokens: 2_000_000, canWrite: true, taskScoped: true },
+  implementer: { model: 'opus', effort: 'medium', maxTurns: 60, budgetTokens: 6_000_000, canWrite: true, taskScoped: true },
+  'spec-reviewer': { model: 'opus', effort: 'medium', maxTurns: 25, budgetTokens: 1_500_000, canWrite: false, taskScoped: true },
+  fixer: { model: 'opus', effort: 'medium', maxTurns: 30, budgetTokens: 2_000_000, canWrite: true, taskScoped: true },
+  simplifier: { model: 'opus', effort: 'high', maxTurns: 40, budgetTokens: 3_000_000, canWrite: true, taskScoped: false },
   'code-reviewer': { model: 'opus', effort: 'high', maxTurns: 30, budgetTokens: 3_000_000, canWrite: false, taskScoped: false },
   'security-reviewer': { model: 'opus', effort: 'high', maxTurns: 30, budgetTokens: 3_000_000, canWrite: false, taskScoped: false },
-  'test-analyst': { model: 'sonnet', effort: 'medium', maxTurns: 20, budgetTokens: 1_500_000, canWrite: false, taskScoped: false },
-  'failure-hunter': { model: 'sonnet', effort: 'medium', maxTurns: 20, budgetTokens: 1_500_000, canWrite: false, taskScoped: false },
+  'test-analyst': { model: 'opus', effort: 'medium', maxTurns: 20, budgetTokens: 1_500_000, canWrite: false, taskScoped: false },
+  'failure-hunter': { model: 'opus', effort: 'medium', maxTurns: 20, budgetTokens: 1_500_000, canWrite: false, taskScoped: false },
 }
 ```
 (Design roles are added in Task 8.1.)
