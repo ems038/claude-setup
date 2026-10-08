@@ -17,6 +17,7 @@ import { ROSTER } from '../src/roster.ts'
 import { state } from '../src/state.ts'
 import { AgentsPane } from '../src/ui/organisms/AgentsPane.ts'
 import { FilesPane } from '../src/ui/organisms/FilesPane.ts'
+import { OverviewPane } from '../src/ui/organisms/OverviewPane.ts'
 import { bandModel, ProgressBand } from '../src/ui/organisms/ProgressBand.ts'
 import { evaluateCall, evaluateStep, type Trigger } from '../src/watchdog.ts'
 
@@ -114,6 +115,8 @@ export function register(on: On): void {
     await loadHeader($)
     await $.command.register({ name: 'agents-board', description: 'Open the Agents pane' })
     await $.command.register({ name: 'files', description: 'Open the Files pane' })
+    await $.command.register({ name: 'overview', description: 'Open the Overview pane (agents, progress, files)' })
+    await $.ui.open({ id: 'overview', title: 'Overview' })
     if (state.header?.approved_by_matej) await $.ui.open({ id: 'agent-board', title: 'Agents' })
     $.clock.every(1000, () => { if (ledger.list().some((a) => a.state === 'running')) redraw($) })
     return next(e)
@@ -121,8 +124,9 @@ export function register(on: On): void {
 
   // The ralph token is armed only by Matej's own keystroke, only for a valid start, and only for this turn.
   on('command.run', async ($, e, next) => {
-    if (e.command === 'agents-board' || e.command === 'files') {
-      await $.ui.open({ id: e.command === 'files' ? 'files' : 'agent-board', title: e.command === 'files' ? 'Files' : 'Agents' })
+    const panes: Record<string, [string, string]> = { 'agents-board': ['agent-board', 'Agents'], files: ['files', 'Files'], overview: ['overview', 'Overview'] }
+    if (Object.hasOwn(panes, e.command)) {
+      await $.ui.open({ id: panes[e.command][0], title: panes[e.command][1] })
       return {}
     }
     if (!isRalphStart(e.command)) return next(e)
@@ -247,5 +251,13 @@ export function register(on: On): void {
       find: (text) => { files.filter = text; redraw($) },
       openDir: (path) => { if (files.expanded.has(path)) files.expanded.delete(path); else files.expanded.add(path); void refreshFiles($) },
     }) as never
+  })
+
+  on('ui.render', { component: 'Pane', requestId: 'overview' }, async ($, e) => {
+    if (!files.git.branch && !files.listing.size) await refreshFiles($)
+    const usage = await $.session.usage()
+    const a = agentsModel({ agents: ledger.list(), header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000, incidents })
+    const project = state.cwd.split('/').pop() || 'project'
+    return OverviewPane($.ui.resolve(e) as never, a, bandModel(mainTasks, state.header?.name ?? null), filesModel(files, project), e.props.bodyColumns, e.surface) as never
   })
 }

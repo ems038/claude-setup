@@ -132,21 +132,33 @@ if [ "$SHOW_CONTEXT" = 1 ]; then
 fi
 
 # --- Prvek: rate limity 5h/7d ---
+# Primárně z nativních dat statusline (stdin .rate_limits, okamžité); API fetch jen jako fallback.
+fmt_reset() { # $1 = epoch nebo ISO, $2 = formát
+    case "$1" in
+        ''|null) return ;;
+        *[!0-9]*) date -d "$1" +"$2" 2>/dev/null || date -j -f "%Y-%m-%dT%H:%M:%S" "${1%%[.+Z]*}" +"$2" 2>/dev/null ;;
+        *) date -r "$1" +"$2" 2>/dev/null || date -d "@$1" +"$2" 2>/dev/null ;;
+    esac
+}
 if [ "$SHOW_RATELIMITS" = 1 ]; then
-    RATE_DATA=$(fetch_rate_limits)
-    if [ -n "$RATE_DATA" ]; then
-        R5=$(echo "$RATE_DATA" | jq -r '.five_hour.utilization // 0' | cut -d. -f1); R5=${R5:-0}
-        R7=$(echo "$RATE_DATA" | jq -r '.seven_day.utilization // 0' | cut -d. -f1); R7=${R7:-0}
-        R5_RESET=$(echo "$RATE_DATA" | jq -r '.five_hour.resets_at // empty')
-        R7_RESET=$(echo "$RATE_DATA" | jq -r '.seven_day.resets_at // empty')
-        R5_AT=""; R7_AT=""
-        [ -n "$R5_RESET" ] && R5_AT=$(date -d "$R5_RESET" +"%H:%M" 2>/dev/null || date -j -f "%Y-%m-%dT%H:%M:%S" "${R5_RESET%%[.+Z]*}" +"%H:%M" 2>/dev/null)
-        [ -n "$R7_RESET" ] && R7_AT=$(date -d "$R7_RESET" +"%a %H:%M" 2>/dev/null || date -j -f "%Y-%m-%dT%H:%M:%S" "${R7_RESET%%[.+Z]*}" +"%a %H:%M" 2>/dev/null)
-        [ -n "$R5_AT" ] && R5_AT=" ${D}↻${R5_AT}${N}"
-        [ -n "$R7_AT" ] && R7_AT=" ${D}↻${R7_AT}${N}"
-        add "5h $(pick_color "$R5")$(make_bar "$R5" 10)${N} ${R5}%${R5_AT}"
-        add "7d $(pick_color "$R7")$(make_bar "$R7" 10)${N} ${R7}%${R7_AT}"
+    if echo "$input" | jq -e '.rate_limits.five_hour' >/dev/null 2>&1; then
+        R5=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // 0' | cut -d. -f1)
+        R7=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // 0' | cut -d. -f1)
+        R5_RESET=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
+        R7_RESET=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
+    else
+        RATE_DATA=$(fetch_rate_limits)
+        R5=$(echo "$RATE_DATA" | jq -r '.five_hour.utilization // 0' 2>/dev/null | cut -d. -f1)
+        R7=$(echo "$RATE_DATA" | jq -r '.seven_day.utilization // 0' 2>/dev/null | cut -d. -f1)
+        R5_RESET=$(echo "$RATE_DATA" | jq -r '.five_hour.resets_at // empty' 2>/dev/null)
+        R7_RESET=$(echo "$RATE_DATA" | jq -r '.seven_day.resets_at // empty' 2>/dev/null)
     fi
+    R5=${R5:-0}; R7=${R7:-0}
+    R5_AT=$(fmt_reset "$R5_RESET" "%H:%M"); R7_AT=$(fmt_reset "$R7_RESET" "%a %H:%M")
+    [ -n "$R5_AT" ] && R5_AT=" ${D}↻${R5_AT}${N}"
+    [ -n "$R7_AT" ] && R7_AT=" ${D}↻${R7_AT}${N}"
+    add "5h $(pick_color "$R5")$(make_bar "$R5" 10)${N} ${R5}%${R5_AT}"
+    add "7d $(pick_color "$R7")$(make_bar "$R7" 10)${N} ${R7}%${R7_AT}"
 fi
 
 # --- Prvek: cena session ---
