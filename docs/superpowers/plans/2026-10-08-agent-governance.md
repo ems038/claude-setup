@@ -393,7 +393,7 @@ Expected: FAIL (module `roster.ts` not found).
 ```typescript
 export type RoleSpec = {
   model: 'opus' | 'sonnet' | 'haiku'
-  effort: 'low' | 'medium' | 'high'
+  effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
   maxTurns: number
   budgetTokens: number // all tokens incl. cache reads, per task
   canWrite: boolean
@@ -401,7 +401,7 @@ export type RoleSpec = {
 }
 
 export const ROSTER: Record<string, RoleSpec> = {
-  planner: { model: 'opus', effort: 'high', maxTurns: 40, budgetTokens: 4_000_000, canWrite: false, taskScoped: false },
+  planner: { model: 'opus', effort: 'xhigh', maxTurns: 40, budgetTokens: 4_000_000, canWrite: false, taskScoped: false },
   explorer: { model: 'sonnet', effort: 'low', maxTurns: 15, budgetTokens: 1_000_000, canWrite: false, taskScoped: true },
   mechanic: { model: 'sonnet', effort: 'low', maxTurns: 30, budgetTokens: 2_000_000, canWrite: true, taskScoped: true },
   implementer: { model: 'opus', effort: 'medium', maxTurns: 60, budgetTokens: 6_000_000, canWrite: true, taskScoped: true },
@@ -442,7 +442,7 @@ name: planner
 description: Writes or revises an implementation plan with at most 10 phases, each a shipped module, with phase headers (budgets, gate, allowed paths). Dispatched by the orchestrator only.
 tools: Read, Grep, Glob
 model: opus
-effort: high
+effort: xhigh
 maxTurns: 40
 ---
 ```
@@ -3389,7 +3389,7 @@ def main():
     a = ap.parse_args()
     base = a.project_dir.rstrip("/") + "/"
     if a.session:
-        for f in sorted(glob.glob(f"{base}{a.session}*/subagents/*.jsonl")):
+        for f in sorted(glob.glob(f"{base}{a.session}*/subagents/**/agent-*.jsonl", recursive=True)):
             meta = {}
             try:
                 meta = json.load(open(f[:-6] + ".meta.json"))
@@ -3401,7 +3401,7 @@ def main():
     for f in sorted(glob.glob(base + "*.jsonl")):
         sid = os.path.basename(f)[:-6]
         turns, total, _, _ = scan(f)
-        subs = glob.glob(f"{base}{sid}/subagents/*.jsonl")
+        subs = glob.glob(f"{base}{sid}/subagents/**/agent-*.jsonl", recursive=True)
         sub_turns = sub_total = 0
         for s in subs:
             t, tot, _, _ = scan(s)

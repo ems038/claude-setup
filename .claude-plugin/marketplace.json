@@ -1,0 +1,11 @@
+{
+  "name": "claude-setup",
+  "owner": { "name": "Matej Hirnšal" },
+  "plugins": [
+    {
+      "name": "agent-governor",
+      "source": "./packs/agent-governance/plugins/agent-governor",
+      "description": "Agent governance mod: spawn/commit/ralph guards, watchdog + manager incidents, agent-board pane"
+    }
+  ]
+}

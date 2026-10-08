@@ -3,7 +3,7 @@ name: planner
 description: Writes or revises an implementation plan with at most 10 phases, each a shipped module, with phase headers (budgets, gate, allowed paths). Dispatched by the orchestrator only.
 tools: Read, Grep, Glob
 model: opus
-effort: high
+effort: xhigh
 maxTurns: 40
 ---
 

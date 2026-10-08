@@ -103,7 +103,7 @@ summary, concerns, max 15 lines), Edit tool for edits (no heredoc rewrites), com
 
 ### Model policy (Matej, 2026-10-08 — supersedes the model column below)
 
-opus for every role, effort at least `medium` (planner, simplifier, code-reviewer,
+opus for every role, effort at least `medium` (planner `xhigh`; orchestrator session `xhigh`; simplifier, code-reviewer,
 security-reviewer `high`; implementer, spec-reviewer, fixer, test-analyst,
 failure-hunter `medium`). sonnet `low` only for `explorer` (search) and `mechanic`
 (new role: mechanical changes whose content is fully specified — translations,

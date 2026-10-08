@@ -1,0 +1,8 @@
+{
+  "plan": "fixture-hello", "phase": 1, "name": "Hello add",
+  "tasks": [1], "budget_tokens": 3000000,
+  "role_budgets": { "implementer": 1500000, "spec-reviewer": 500000, "fixer": 500000 },
+  "fix_rounds_max": 1, "gate": ["code-reviewer"],
+  "allowed_paths": { "1": ["add.js", "add.test.js"] },
+  "verify_cmd": "bun test", "approved_by_matej": true
+}

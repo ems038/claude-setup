@@ -5,8 +5,8 @@ Applies in every project. Spec: `docs/superpowers/specs/2026-10-08-agent-governa
 ## Hierarchy
 
 1. **planner** writes the plan: at most 10 phases; each phase is one shipped module.
-2. **orchestrator** = the main session. For a multi-task plan it never implements
-   itself; it runs `/phase-run` for one approved phase at a time and stops after it.
+2. **orchestrator** = the main session, at effort `xhigh` (`/effort xhigh`) while it
+   runs a plan. For a multi-task plan it never implements itself; it runs `/phase-run` for one approved phase at a time and stops after it.
 3. **manager** supervises agents (governor mod + manager model on triggers). It never
    reads full transcripts and never decides alone: every incident pauses the agent
    and asks Matej.

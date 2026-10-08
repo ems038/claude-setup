@@ -12,7 +12,7 @@ interactive sessions in `/tmp/spike` (plain, agent teams) and one headless run.
 | S5 | Task tool inputs and team hook payloads | Task tools are OFF by default on Opus 5.5 / Sonnet 5.5 (docs: tools-reference "Task tool availability"); with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`: `TaskCreate {subject, description}`, `TaskUpdate {taskId: "1", status: "completed"}`. TeammateIdle payload: `agent_id, agent_type, teammate_name, team_name` (+ base fields). TaskCreated/TaskCompleted did not fire: the team lead had no Task tools and coordinated by messages | progress band, per-agent steps, TEAM shared task list and task gate hooks need `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (decision D2) |
 | S6 | Remotion license | Free for individuals, for-profit organizations with up to 3 employees, non-profits, and evaluation; otherwise a Company License (remotion-dev/remotion LICENSE.md) | recorded in UPSTREAM.md |
 | S7 | Dynamic workflows available? | Initially NO (off on this subscription account); Matej turned them on in `/config` → Workflow tool present, size guideline `small` | `/phase-run` usable; workflow agents are governed like subagents (S2, S3) |
-| W1 | phase-run fixture | pending (Phase 4) | baseline for calibration |
+| W1 | phase-run fixture (`fixtures/hello`, headless, opus roster) | PASS — implementer·T1 (TDD, 5 turns, 91k tokens, max ctx 19k), spec-reviewer·T1 (2 turns, 25k), code-reviewer·P1 gate (4 turns, 74k), orchestrator 3 turns 139k; total 329k; tests 2/2; agents did not commit. Workflow agent transcripts live in `<session>/subagents/workflows/<run>/agent-*.jsonl` (+ `journal.jsonl`). security-guidance ran one headless review on Stop (24k) | baseline for calibration; usage report must glob recursively |
 
 ## Decisions (Matej, 2026-10-08)
 

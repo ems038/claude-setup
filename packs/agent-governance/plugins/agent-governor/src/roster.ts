@@ -1,6 +1,6 @@
 export type RoleSpec = {
   model: 'opus' | 'sonnet' | 'haiku'
-  effort: 'low' | 'medium' | 'high'
+  effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
   maxTurns: number
   budgetTokens: number // all tokens incl. cache reads, per task
   canWrite: boolean
@@ -8,7 +8,7 @@ export type RoleSpec = {
 }
 
 export const ROSTER: Record<string, RoleSpec> = {
-  planner: { model: 'opus', effort: 'high', maxTurns: 40, budgetTokens: 4_000_000, canWrite: false, taskScoped: false },
+  planner: { model: 'opus', effort: 'xhigh', maxTurns: 40, budgetTokens: 4_000_000, canWrite: false, taskScoped: false },
   explorer: { model: 'sonnet', effort: 'low', maxTurns: 15, budgetTokens: 1_000_000, canWrite: false, taskScoped: true },
   mechanic: { model: 'sonnet', effort: 'low', maxTurns: 30, budgetTokens: 2_000_000, canWrite: true, taskScoped: true },
   implementer: { model: 'opus', effort: 'medium', maxTurns: 60, budgetTokens: 6_000_000, canWrite: true, taskScoped: true },
