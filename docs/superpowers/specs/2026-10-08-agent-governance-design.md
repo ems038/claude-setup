@@ -52,7 +52,7 @@ Success criteria (measurable):
 
 | # | Ruling |
 |---|---|
-| R1 | Commit unit = **phase = shipped module**. Max **10 phases** per plan. Agents never commit. |
+| R1 | Commit unit = **run**: one phase (= shipped module) by default, or several/all phases when Matej says so — then one gate and one commit at the end of the whole run. Max **10 phases** per plan. Agents never commit. Matej may replace the gate with his own testing method. |
 | R2 | Gates and budgets are **explicitly approved by Matej** per phase; no micro-level checks. |
 | R3 | Model is set **per agent definition**; no global sonnet default; security work never on sonnet. Main session model stays `opus`. |
 | R4 | Reviews run through **plugins/commands** (`/code-review`, `/security-review`, code-simplifier, superpowers verification). |

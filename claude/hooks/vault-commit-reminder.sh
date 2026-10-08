@@ -14,7 +14,7 @@ else
   scope="This repo has no vault/ yet. If the change is repo-specific, create $cwd/vault/ with an index; if it is cross-project knowledge, update ~/vault via /save and refresh ~/vault/wiki/index.md."
 fi
 
-msg="A git commit just landed. Per the commit=vault-update rule: ${scope} Then follow the Definition of Done — run the code-simplifier agent on the commit, then a superpowers review; the task/plan is DONE only after that review completes successfully."
+msg="A git commit just landed. Per the commit=vault-update rule: ${scope} Commits are one per run (a phase, or several phases when Matej says so); the run is DONE only after its gate (simplifier → review panel → verify, or Matej's own test method) passed and Matej accepted it."
 
 printf '%s' "$msg" | jq -Rs '{hookSpecificOutput:{hookEventName:"PostToolUse",additionalContext:.}}'
 exit 0

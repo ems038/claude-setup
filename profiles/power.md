@@ -153,3 +153,11 @@ Deterministic hooks turn advisory rules into guaranteed ones (see `claude/hooks/
 - Large data (datasets, checkpoints, models) → private HuggingFace dataset;
   git holds only code + small artifacts, with a restore guide in the dataset README.
 - `.gitignore` before the first commit: venv, cache, builds, data, `.env`.
+
+## Agent governance
+
+Pack `packs/agent-governance/` (constitution: `packs/agent-governance/rules.md`).
+Summary for the global CLAUDE.md: hierarchy planner → orchestrator → manager → Matej;
+one gate and one commit per run (a run = one phase by default, or several phases when Matej says so; ≤ 10 phases per plan); agents never commit; roster roles only,
+named `<role>·<task>`; model per role; ralph-loop only on Matej's explicit command;
+Karpathy principles with loops bounded by maxTurns and the phase budget.

@@ -1091,6 +1091,7 @@ export type PhaseHeader = {
   allowed_paths: Record<string, string[]>
   verify_cmd: string
   approved_by_matej: boolean
+  phases?: number[] // multi-phase run: all phase numbers; `phase` = the last one
 }
 
 export const PHASE_FILE = '.superpowers/runs/current-phase.json'
