@@ -177,6 +177,19 @@ Per `packs/context-management/`: offer to create the global vault (`~/vault`,
 claude-obsidian plugin → "set up wiki"), explain repo vaults and graphify. If the
 user wants it, add the memory rules from `profiles/power.md` § Memory to their CLAUDE.md.
 
+## Step 7b — agent governance (power profile; recommended for anyone using subagents)
+
+"Do you run multi-agent work (subagents, workflows, agent teams)?" → yes: install it as a
+bundle (informed, not asked per item):
+- Claude Code ≥ 2.1.287 (mods) — on macOS the `claude-code@latest` cask;
+- `bash packs/agent-governance/install.sh` (roles → `~/.claude/agents`, `/phase-run` →
+  `~/.claude/workflows`, alias `claude-team`);
+- `claude plugin marketplace add <this repo>` + `claude plugin install agent-governor@claude-setup`;
+- settings `env`: `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`; Dynamic workflows on in `/config`;
+- optional mods from `packs/agent-governance/install.md` (cache-tax, agents-observe, you-should-know);
+- add the "Agent governance" + "Karpathy principles" summary from `profiles/power.md` and the
+  phase-run Definition of Done to their CLAUDE.md.
+
 ## Step 8 — summary
 
 List: what's installed, what remains manual (login, API keys, vault), and where
