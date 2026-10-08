@@ -70,3 +70,14 @@ Source: forrestchang/andrej-karpathy-skills (CLAUDE.md, MIT).
 4. **Goal-Driven Execution** — turn tasks into verifiable goals and loop until
    verified. Amendment: the loop is bounded by maxTurns and the phase budget; when a
    bound is reached, stop and report.
+
+## Story points
+
+- The planner gives every task story points on the Fibonacci scale (0, 1, 2, 3, 5, 8,
+  13, 21, 34) in the header (`story_points: {"17": 3}`); Matej approves them with the
+  header. A task above 13 points should be split.
+- 1 point = 250k tokens (all agents of the task, cache reads included; calibrated on
+  real runs). The Agents pane shows `SP spent/total · left` per task.
+- When a task spends its points, loops, writes outside its paths or stalls, the agent
+  is paused, the manager reads a ≤ 3k-token packet and asks Matej: continue, next
+  Fibonacci step of points, redirect, stop, or back to the planner.

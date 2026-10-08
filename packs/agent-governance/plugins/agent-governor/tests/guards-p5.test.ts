@@ -48,3 +48,15 @@ describe('P5 fixes: phase rules', () => {
     expect(matchesGlob('src/../../x', 'src/**')).toBe(false)
   })
 })
+
+describe('commit review: run-header guard resists path tricks', () => {
+  test('bash mentions of the governance area are denied in any form', () => {
+    for (const cmd of ['rm .superpowers//runs/current-phase.json', 'cd .superpowers && rm runs/x', 'cat ./a/../.superpowers/./runs/x', 'echo {} > current-phase.json'])
+      expect(touchesRuns(cmd)).toBe(true)
+  })
+  test('file paths are normalized before the check', () => {
+    expect(touchesRuns('/r/.superpowers/./runs/current-phase.json')).toBe(true)
+    expect(touchesRuns('/r/src/../.superpowers//runs/x.json')).toBe(true)
+    expect(touchesRuns('/r/src/superpowers-notes.md')).toBe(false)
+  })
+})

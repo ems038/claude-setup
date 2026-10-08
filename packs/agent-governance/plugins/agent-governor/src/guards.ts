@@ -26,8 +26,17 @@ export function isGuardedMcpTool(tool: string): boolean {
   return /^mcp__.*git.*__.*(push|create|update|merge|delete|fork|branch|commit|write)/i.test(tool)
 }
 
+// Subagents never need the governance area: deny any mention of it, after collapsing `//` and `/./`
+// and resolving `..` (security-guidance commit review). Bash is not a sandbox; this is a guard, not a jail.
+function normalize(text: string): string {
+  let t = text.replace(/\/+/g, '/').replace(/\/(\.\/)+/g, '/')
+  let prev = ''
+  while (prev !== t) { prev = t; t = t.replace(/[^/\s]+\/\.\.\//g, '') }
+  return t
+}
+
 export function touchesRuns(text: string): boolean {
-  return text.includes('.superpowers/runs')
+  return /\.superpowers|current-phase/.test(normalize(text))
 }
 
 export function isRalphSkill(skill: string): boolean {

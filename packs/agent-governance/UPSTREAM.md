@@ -21,3 +21,8 @@ budget, then our role rules and output contract appended. Frontmatter is ours.
 | Karpathy principles | forrestchang/andrej-karpathy-skills `CLAUDE.md` | MIT |
 | Remotion skills | remotion-dev/skills | Remotion license: free for individuals, for-profit organizations with up to 3 employees, non-profits and evaluation; otherwise a Company License |
 | HyperFrames skills | heygen-com/hyperframes | Apache-2.0 |
+| designer, motion-designer, design-reviewer | own; skills impeccable, ui-ux-pro-max, design-motion-principles, humanizer, Remotion, HyperFrames | see each skill |
+| cache-tax mod | karanb192/cache-tax | MIT |
+| you-should-know mod | built into Claude Code | Anthropic |
+| agents-observe | simple10/agents-observe | see repo |
+| Agents/Files pane design | reference screenshots (RoboNuggets video), own implementation | — |

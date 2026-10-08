@@ -18,5 +18,8 @@ export const ROSTER: Record<string, RoleSpec> = {
   'code-reviewer': { model: 'opus', effort: 'high', maxTurns: 30, budgetTokens: 3_000_000, canWrite: false, taskScoped: false },
   'security-reviewer': { model: 'opus', effort: 'high', maxTurns: 30, budgetTokens: 3_000_000, canWrite: false, taskScoped: false },
   'test-analyst': { model: 'opus', effort: 'medium', maxTurns: 20, budgetTokens: 1_500_000, canWrite: false, taskScoped: false },
+  designer: { model: 'opus', effort: 'high', maxTurns: 80, budgetTokens: 8_000_000, canWrite: true, taskScoped: true },
+  'motion-designer': { model: 'opus', effort: 'high', maxTurns: 80, budgetTokens: 8_000_000, canWrite: true, taskScoped: true },
+  'design-reviewer': { model: 'opus', effort: 'high', maxTurns: 30, budgetTokens: 3_000_000, canWrite: false, taskScoped: false },
   'failure-hunter': { model: 'opus', effort: 'medium', maxTurns: 20, budgetTokens: 1_500_000, canWrite: false, taskScoped: false },
 }

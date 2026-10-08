@@ -1,0 +1,56 @@
+import type { RoleSpec } from './roster.ts'
+import { normalizeCommand } from './guards.ts'
+import { costOf } from './cost.ts'
+import { emptyTasks, taskReducer, type TaskList } from './models/tasks.ts'
+
+export type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number }
+export type AgentStats = {
+  id: string; role: string; task: string; model: string; effort: string
+  state: 'running' | 'paused' | 'stopped' | 'done'
+  turns: number; tokens: number; context: number; cost: number; maxTurns: number
+  filesWritten: string[]; lastCalls: string[]; cmdCounts: Record<string, number>; lastWriteTurn: number; lastAnswer: string
+  fired: string[]; startedAt: number; endedAt: number | null; tasks: TaskList
+}
+export const DEFAULT_SPEC: RoleSpec = { model: 'opus', effort: 'medium', maxTurns: 60, budgetTokens: 6_000_000, canWrite: true, taskScoped: true }
+
+export class Ledger {
+  agents = new Map<string, AgentStats>()
+  phaseTokens = 0
+  private perTask = new Map<string, number>()
+  constructor(private now: () => number = () => Date.now()) {}
+
+  taskTokens(task: string): number { return this.perTask.get(task) ?? 0 }
+
+  register(id: string, role: string, task: string, model: string, spec: RoleSpec | undefined): AgentStats {
+    const s = spec ?? DEFAULT_SPEC
+    const a: AgentStats = { id, role, task, model, effort: s.effort, state: 'running', turns: 0, tokens: 0, context: 0, cost: 0, maxTurns: s.maxTurns,
+      filesWritten: [], lastCalls: [], cmdCounts: {}, lastWriteTurn: 0, lastAnswer: '', fired: [], startedAt: this.now(), endedAt: null, tasks: emptyTasks() }
+    this.agents.set(id, a)
+    return a
+  }
+  ensure(id: string): AgentStats { return this.agents.get(id) ?? this.register(id, 'workflow', '-', '?', undefined) }
+
+  recordStep(id: string, usage: (Usage & { model?: string }) | null, answer: string): AgentStats {
+    const s = this.ensure(id)
+    s.turns += 1
+    if (answer) s.lastAnswer = answer
+    if (usage) {
+      const ctx = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens
+      const total = ctx + usage.output_tokens
+      s.tokens += total; s.context = ctx; s.cost += costOf(usage.model ?? s.model, usage)
+      this.phaseTokens += total
+      this.perTask.set(s.task, this.taskTokens(s.task) + total)
+    }
+    return s
+  }
+  recordCall(id: string, summary: string, cmd?: string, file?: string): AgentStats {
+    const s = this.ensure(id)
+    s.lastCalls = [...s.lastCalls, summary].slice(-10)
+    if (cmd) { const k = normalizeCommand(cmd); s.cmdCounts[k] = (s.cmdCounts[k] ?? 0) + 1 }
+    if (file) { if (!s.filesWritten.includes(file)) s.filesWritten.push(file); s.lastWriteTurn = s.turns }
+    return s
+  }
+  recordTask(id: string, tool: string, input: Record<string, unknown>): void { const s = this.ensure(id); s.tasks = taskReducer(s.tasks, tool, input) }
+  finish(id: string, status: 'done' | 'stopped'): void { const s = this.agents.get(id); if (s && s.endedAt === null) { s.state = status; s.endedAt = this.now() } }
+  list(): AgentStats[] { return [...this.agents.values()] }
+}

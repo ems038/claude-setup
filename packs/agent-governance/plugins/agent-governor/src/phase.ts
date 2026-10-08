@@ -15,6 +15,7 @@ export type PhaseHeader = {
   approved_by_matej: boolean
   phases?: number[] // multi-phase run: all phase numbers; `phase` = the last one
   task_titles?: Record<string, string>
+  story_points?: Record<string, number>
 }
 
 export const PHASE_FILE = '.superpowers/runs/current-phase.json'
@@ -36,6 +37,7 @@ export function parsePhase(text: string): PhaseHeader {
   if (!ints(raw.tasks)) throw new Error('invalid phase header: tasks')
   if (!(raw.gate as unknown[]).every((x) => typeof x === 'string')) throw new Error('invalid phase header: gate')
   if (raw.phases !== undefined && !ints(raw.phases)) throw new Error('invalid phase header: phases')
+  if (raw.story_points !== undefined && !Object.values(raw.story_points as object).every((v) => [0, 1, 2, 3, 5, 8, 13, 21, 34].includes(v as number))) throw new Error('invalid phase header: story_points')
   return raw as unknown as PhaseHeader
 }
 
