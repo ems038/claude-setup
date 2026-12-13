@@ -1,0 +1,54 @@
+import { expect, test } from 'bun:test'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { applyOtlp, forward, spState, startMeter, sumTokens } from '../../bin/lib/meter.ts'
+
+const attr = (key: string, v: string) => ({ key, value: { stringValue: v } })
+const point = (session: string, type: string, value: number) => ({ attributes: [attr('session.id', session), attr('type', type)], asDouble: value })
+const otlp = (temporality: number, points: object[], name = 'claude_code.token.usage') => ({
+  resourceMetrics: [{ scopeMetrics: [{ metrics: [{ name, sum: { aggregationTemporality: temporality, isMonotonic: true, dataPoints: points } }] }] }],
+})
+
+test('sumTokens totals every token type per session', () => {
+  const body = otlp(1, [point('s1', 'input', 100), point('s1', 'output', 50), point('s1', 'cacheRead', 1000), point('s1', 'cacheCreation', 20), point('s2', 'input', 7)])
+  expect(sumTokens(body)).toEqual({ s1: 1170, s2: 7 })
+})
+
+test('delta exports add up, cumulative exports keep the latest value', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meter-'))
+  applyOtlp(otlp(1, [point('s1', 'input', 100)]), dir)
+  applyOtlp(otlp(1, [point('s1', 'input', 100)]), dir)
+  expect(JSON.parse(readFileSync(join(dir, 's1.json'), 'utf8')).tokens).toBe(200)
+  applyOtlp(otlp(2, [point('s2', 'input', 300)]), dir)
+  applyOtlp(otlp(2, [point('s2', 'input', 350)]), dir)
+  expect(JSON.parse(readFileSync(join(dir, 's2.json'), 'utf8')).tokens).toBe(350)
+  applyOtlp(otlp(1, [point('s1', 'n/a', 0.42)], 'claude_code.cost.usage'), dir)
+  expect(JSON.parse(readFileSync(join(dir, 's1.json'), 'utf8')).costUsd).toBeCloseTo(0.42)
+})
+
+test('spState flips to over above 1.6 × points × 250k', () => {
+  expect(spState(400_000, 1)).toBe('ok')
+  expect(spState(400_001, 1)).toBe('over')
+  expect(spState(0, 0)).toBe('ok')
+})
+
+test('the server binds 127.0.0.1 and writes meter files from OTLP posts', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meter-'))
+  const server = startMeter({ port: 0, dir, pollMs: 0 })
+  try {
+    expect(server.hostname).toBe('127.0.0.1')
+    const res = await fetch(`http://127.0.0.1:${server.port}/v1/metrics`, { method: 'POST', body: JSON.stringify(otlp(1, [point('s9', 'output', 5)])), headers: { 'content-type': 'application/json' } })
+    expect(res.status).toBe(200)
+    expect(JSON.parse(readFileSync(join(dir, 's9.json'), 'utf8')).tokens).toBe(5)
+    expect((await fetch(`http://127.0.0.1:${server.port}/v1/logs`, { method: 'POST', body: '{}' })).status).toBe(200)
+  } finally {
+    server.stop(true)
+  }
+})
+
+test('forwarding to an unreachable target never throws', async () => {
+  const ok = await forward('http://127.0.0.1:1/ingest', 'tok', { agents: [], meters: {} })
+  expect(ok).toBe(false)
+  expect(existsSync('/nonexistent')).toBe(false)
+})
