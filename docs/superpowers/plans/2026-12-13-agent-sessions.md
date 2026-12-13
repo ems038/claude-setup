@@ -48,7 +48,7 @@ fix_rounds_max: 3
 gate: [verify, simplifier, code-reviewer, security-reviewer]
 allowed_paths: {"1": ["packs/agent-governance/docs/research/"], "2": ["packs/agent-governance/bin/", "packs/agent-governance/tests/bin/"], "3": ["packs/agent-governance/bin/", "packs/agent-governance/tests/bin/"], "4": ["packs/agent-governance/hooks/", "packs/agent-governance/tests/hooks/", "claude/hooks/vault-commit-guard.sh", "scripts/tests/"], "5": ["packs/agent-governance/bin/", "packs/agent-governance/tests/bin/"]}
 verify_cmd: "cd packs/agent-governance && bun test ./tests && cd ../.. && uvx pytest -q scripts/tests"
-approved_by_matej: false
+approved_by_matej: true
 ```
 
 ### Task 1: Delivery spike (decides how `agent-send` talks to a session)
@@ -136,7 +136,7 @@ fix_rounds_max: 3
 gate: [verify, simplifier, code-reviewer, security-reviewer]
 allowed_paths: {"6": ["packs/agent-governance/bin/", "packs/agent-governance/tests/bin/"], "7": ["packs/agent-governance/bin/", "packs/agent-governance/tests/bin/", "packs/agent-governance/install.sh"]}
 verify_cmd: "cd packs/agent-governance && bun test ./tests"
-approved_by_matej: false
+approved_by_matej: true
 ```
 
 ### Task 6: `agent-meter` (OTLP receiver, poller, forwarder)
@@ -178,7 +178,7 @@ fix_rounds_max: 3
 gate: [verify, simplifier, code-reviewer]
 allowed_paths: {"8": ["packs/agent-governance/bin/", "packs/agent-governance/tests/bin/"], "9": ["packs/agent-governance/bin/", "packs/agent-governance/tests/bin/"]}
 verify_cmd: "cd packs/agent-governance && bun test ./tests"
-approved_by_matej: false
+approved_by_matej: true
 ```
 
 ### Task 8: `agent-board`

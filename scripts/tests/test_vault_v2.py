@@ -395,3 +395,37 @@ def test_commit_guard_accepts_modified_unstaged_repo_log(tmp_path):
         handle.write("\n## [2026-12-13] update | x\n")
     payload = {"cwd": str(repo), "tool_input": {"command": "git add -A && git commit -m x"}}
     assert run_hook("vault-commit-guard.sh", payload, env).returncode == 0
+
+
+def test_commit_guard_follows_cd_anywhere_and_fails_open_on_variables(tmp_path):
+    home, env = setup_home(tmp_path)
+    repo = make_repo(home, "aios", env)
+    subprocess.run([sys.executable, str(SCRIPTS / "vault-scaffold"), str(repo)], env=env, check=True,
+                   capture_output=True)
+    os.utime(home / "vault" / "projects" / "aios" / "log.md", (1, 1))
+    other = home / "scratch"
+    other.mkdir()
+    git(other, "init", "-q", env=env)
+
+    def guard(command):
+        payload = {"cwd": str(repo), "tool_input": {"command": command}}
+        return run_hook("vault-commit-guard.sh", payload, env).returncode
+
+    commit = "git " + "commit -m x"
+    assert guard("mkdir -p x && cd {} && {}".format(other, commit)) == 0
+    assert guard("SP=/tmp/x; mkdir -p $SP && cd $SP && {}".format(commit)) == 0
+    assert guard("cd {} && git status && cd {} && {}".format(other, repo, commit)) == 2
+
+
+def test_commit_guard_ignores_commit_text_inside_heredocs_and_quotes(tmp_path):
+    home, env = setup_home(tmp_path)
+    repo = make_repo(home, "aios", env)
+    subprocess.run([sys.executable, str(SCRIPTS / "vault-scaffold"), str(repo)], env=env, check=True,
+                   capture_output=True)
+    os.utime(home / "vault" / "projects" / "aios" / "log.md", (1, 1))
+    commit = "git " + "commit -m x"
+    heredoc = "cat >> notes.py <<'EOF'\nrun('&& {}')\nEOF\nuvx pytest -q".format(commit)
+    quoted = "echo \"cd /tmp && {}\" > doc.md".format(commit)
+    for command in (heredoc, quoted):
+        payload = {"cwd": str(repo), "tool_input": {"command": command}}
+        assert run_hook("vault-commit-guard.sh", payload, env).returncode == 0, command

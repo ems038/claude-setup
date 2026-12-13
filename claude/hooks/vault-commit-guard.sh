@@ -7,20 +7,63 @@
 # It is a policy guard, not a security boundary: unparseable commands fail open.
 input=$(cat)
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
-# git (+ global options) commit, at the start of a command; not commit-graph, not grep "git commit"
-commit_re='(^|[;&|(]|&&)[[:space:]]*git([[:space:]]+-[cC][[:space:]]+("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+))*[[:space:]]+commit([[:space:]]|$)'
-printf '%s' "$cmd" | grep -qE "$commit_re" || exit 0
+case "$cmd" in *commit*) ;; *) exit 0 ;; esac
 case "$cmd" in *NO-VAULT*) exit 0 ;; esac
-
 cwd=$(printf '%s' "$input" | jq -r '.cwd // "."')
-dir=$(printf '%s' "$cmd" | grep -oE 'git([[:space:]]+-[cC][[:space:]]+("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+))*[[:space:]]+commit' \
-  | grep -oE -- '-C[[:space:]]+("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+)' | tail -1 | sed -E 's/^-C[[:space:]]+//')
-[ -z "$dir" ] && dir=$(printf '%s' "$cmd" | sed -nE 's/^[[:space:]]*cd[[:space:]]+("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:];&]+).*/\1/p')
-dir=$(printf '%s' "$dir" | tr -d "\"'")
-dir="${dir/#\~/$HOME}"
-dir="${dir//\$HOME/$HOME}"
-dir="${dir:-$cwd}"
-case "$dir" in /*) ;; *) dir="$cwd/$dir" ;; esac
+
+# Shell-aware parse: drop heredoc bodies, tokenize with quotes respected, follow every `cd`,
+# find `git [-C dir] [-c k=v] commit` at a command start. Prints the repo dir to check, or
+# nothing (no commit, or a dir it cannot resolve such as `cd $VAR`: fail open).
+read -r -d '' PARSER <<'PY'
+import os, re, shlex
+cmd, cur = os.environ["CMD"], os.environ["CWD"]
+kept, end = [], None
+for line in cmd.split("\n"):
+    if end is not None:
+        end = None if line.strip() == end else end
+        continue
+    m = re.search(r"<<-?\s*['\"]?(\w+)['\"]?", line)
+    if m:
+        end = m.group(1)
+        line = line[:m.start()]
+    kept.append(line)
+try:
+    lex = shlex.shlex("\n".join(kept), posix=True, punctuation_chars=";&|()\n")
+    lex.whitespace_split = True
+    tokens = list(lex)
+except ValueError:
+    raise SystemExit(0)
+def resolve(base, arg):
+    if "$" in arg or "`" in arg:
+        return None
+    arg = os.path.expanduser(arg)
+    return os.path.normpath(arg if os.path.isabs(arg) else os.path.join(base, arg))
+start, i = True, 0
+while i < len(tokens):
+    t = tokens[i]
+    if t and set(t) <= set(";&|()\n"):
+        start, i = True, i + 1
+        continue
+    if start and t == "cd" and i + 1 < len(tokens):
+        cur = resolve(cur, tokens[i + 1]) if cur else None
+        i += 2
+        start = False
+        continue
+    if start and t == "git":
+        j, target = i + 1, cur
+        while j + 1 < len(tokens) and tokens[j] in ("-C", "-c"):
+            if tokens[j] == "-C":
+                target = resolve(target, tokens[j + 1]) if target else None
+            j += 2
+        if j < len(tokens) and tokens[j] == "commit":
+            if target:
+                print(target)
+            raise SystemExit(0)
+    start = False
+    i += 1
+PY
+dir=$(CMD="$cmd" CWD="$cwd" python3 -c "$PARSER")
+[ -n "$dir" ] || exit 0
 
 doctor=$(command -v vault-doctor || echo "$HOME/projects/claude-setup/scripts/vault-doctor")
 vault=$(python3 "$doctor" --path "$dir" 2>/dev/null | jq -r '.vault // empty' 2>/dev/null)
