@@ -50,7 +50,16 @@ function segments(command: string): string[][] {
   return command.split(/&&|\|\||[;|\n]/).map((s) => s.trim().split(/\s+/).filter(Boolean).map((t) => t.replace(/^['"]|['"]$/g, ''))).filter((s) => s.length)
 }
 
+// Scanned over the raw string too, so `bash -c "…"` and `$(…)` cannot hide them. Policy guard for
+// well-meaning agents, not a sandbox: real isolation (container/sandbox-exec) is out of scope.
+const NESTED: [RegExp, string][] = [
+  [/\bgit\s+(?:-[cC]\s+\S+\s+)*push\b/, 'agents never push; the manager integrates your branch'],
+  [/\bgh\s+pr\s+(?:create|merge)\b/, 'agents never open or merge PRs'],
+  [/(?:^|[\s;&|("'`$])(?:agent-spawn|claude)(?=\s|$|["'`)])/, 'agents never start other agents or Claude sessions'],
+]
+
 function forbidden(command: string): string | null {
+  for (const [re, why] of NESTED) if (re.test(command)) return why
   for (const t of segments(command)) {
     let i = 0
     if (t[0] === 'git') {

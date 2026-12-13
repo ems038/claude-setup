@@ -39,6 +39,14 @@ test('guard blocks push, PR creation and spawning, allows commit', () => {
   expect(bash(wt, 'git add -A && git commit -m "feat: x"').code).toBe(0)
 })
 
+test('guard finds forbidden commands nested in bash -c and command substitution', () => {
+  const { wt } = setup()
+  expect(bash(wt, 'bash -c "git push origin x"').code).toBe(2)
+  expect(bash(wt, 'echo $(git -C . push)').code).toBe(2)
+  expect(bash(wt, 'sh -c "claude --bg x"').code).toBe(2)
+  expect(bash(wt, 'git commit -m "fix: push button styles"').code).toBe(0)
+})
+
 test('guard allows edits inside allowed paths and blocks the rest', () => {
   const { wt, root } = setup()
   expect(edit(wt, join(wt, 'src/a/x.ts')).code).toBe(0)
