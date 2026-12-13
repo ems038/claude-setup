@@ -37,6 +37,7 @@ export function sessionSettings(root: string, name: string): string {
     },
   })
 }
+
 const USAGE = 'usage: agent-spawn <role> <task> --brief <file> [--paths <glob>…] [--points <n>]'
 
 function parse(argv: string[]) {

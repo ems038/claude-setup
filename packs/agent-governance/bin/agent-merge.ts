@@ -32,8 +32,8 @@ function subject(task: string, worktree: string, name: string): string {
 }
 
 export async function mergeAgent(argv: string[], root: string, deps: MergeDeps, env: Env = process.env): Promise<{ code: number; out: string }> {
-  gitEnv = env
-  if (!Bun.spawnSync(['git', '-C', root, 'config', 'user.name'], { env }).stdout.toString().trim()) gitEnv = { ...IDENT, ...env }
+  const userName = Bun.spawnSync(['git', '-C', root, 'config', 'user.name'], { env }).stdout.toString().trim()
+  gitEnv = userName ? env : { ...IDENT, ...env }
   const original = git(root, 'branch', '--show-current').out
   const res = await mergeInner(argv, root, deps)
   if (res.code !== 0 && original && git(root, 'branch', '--show-current').out !== original) git(root, 'switch', '-q', original)
