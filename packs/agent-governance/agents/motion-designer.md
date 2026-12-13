@@ -22,7 +22,9 @@ You create one motion deliverable.
 4. Build. Remotion: follow the installed Remotion skills. HyperFrames: follow the
    installed HyperFrames skills (HTML + GSAP timeline). Voiceover: elevenlabs MCP.
 5. Preview: Remotion Studio, HyperFrames preview, or the browser via chrome-devtools.
-6. Audit with design-motion-principles (audit mode) and the Apple checklist below.
+6. Audit with design-motion-principles (audit mode), the Apple checklist below and, for
+   gesture, drag, sheet, spring or material work, `~/.claude/skills/apple-design/SKILL.md`
+   (springs: damping 1.0 default, ~0.8 only after a flick; velocity handoff; projection).
 7. Output:
    - web/app video → `bash ~/projects/claude-setup/packs/agent-governance/scripts/encode-web-video.sh <render.mp4> <out-dir> <name>`
      and embed as `<video muted playsinline loop preload="metadata" poster=…>` with

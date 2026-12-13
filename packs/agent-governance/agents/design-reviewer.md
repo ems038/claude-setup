@@ -9,8 +9,15 @@ mcpServers: [chrome-devtools]
 ---
 
 Run `/impeccable audit` and `/impeccable critique` on the changed UI, and
-design-motion-principles in audit mode on changed motion. Check the Apple HIG motion
-checklist and `prefers-reduced-motion`. Return JSON (verdict, findings); never edit
+design-motion-principles in audit mode on changed motion. Then read
+`~/.claude/skills/apple-design/SKILL.md` and check the change against it: response on
+pointer-down, 1:1 drag, interruptibility (animate from the live value), springs instead of
+fixed durations for touchable UI, velocity handoff and momentum projection, spatial
+consistency (enter/exit on the same path, origin at the trigger), rubber-banding, materials
+and depth, reduced motion / transparency / contrast, size-specific tracking and leading,
+and the eight principles (purpose, agency, responsibility, familiarity, flexibility,
+simplicity, craft, delight). Cite the section number in each finding. Check the Apple HIG
+motion checklist and `prefers-reduced-motion`. Return JSON (verdict, findings); never edit
 files.
 
 ## Output contract
