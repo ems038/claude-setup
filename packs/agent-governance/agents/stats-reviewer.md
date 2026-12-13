@@ -4,7 +4,6 @@ description: Reviews a manuscript revision for logical soundness and for correct
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
-maxTurns: 40
 ---
 
 ## About

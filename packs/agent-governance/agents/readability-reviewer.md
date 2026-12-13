@@ -4,7 +4,6 @@ description: Reviews changed passages of a manuscript for readability, flow with
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
-maxTurns: 30
 ---
 
 ## About

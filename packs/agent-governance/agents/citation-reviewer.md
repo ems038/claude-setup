@@ -4,7 +4,6 @@ description: Reviews citations in a manuscript revision - reference format again
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 model: opus
 effort: high
-maxTurns: 40
 skills: [citace-iso690]
 ---
 

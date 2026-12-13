@@ -4,7 +4,6 @@ description: Creates motion — live web/app animation (GSAP, CSS) or rendered v
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: opus
 effort: high
-maxTurns: 80
 skills: [design-motion-principles]
 mcpServers: [chrome-devtools, elevenlabs]
 ---

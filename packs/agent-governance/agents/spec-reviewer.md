@@ -4,7 +4,6 @@ description: Reviews one task's diff against its brief (spec compliance and obvi
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: medium
-maxTurns: 25
 ---
 
 You review one task. Read the brief and `git diff <base> -- <allowed paths>` from your

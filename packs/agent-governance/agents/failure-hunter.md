@@ -4,7 +4,6 @@ description: Phase-gate search for silent failures, swallowed errors and bad fal
 tools: Read, Grep, Glob
 model: opus
 effort: medium
-maxTurns: 20
 ---
 
 ## About

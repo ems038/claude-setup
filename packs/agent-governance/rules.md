@@ -23,6 +23,16 @@ Applies in every project. Spec: `docs/superpowers/specs/2026-10-08-agent-governa
 - Matej may replace the gate with his own testing method: `gate` and `verify_cmd` in
   the header are his to set.
 
+## Gate
+
+- Default `gate`: verify (`verify_cmd`, output shown) + simplifier + ONE fresh-context code-reviewer.
+- Add security-reviewer only when the run touches auth, secrets, hooks, CI, migrations
+  or data deletion; add design-reviewer for UI work. test-analyst and failure-hunter
+  are opt-in, never default.
+- Do not instruct agents to double-check or re-verify their own work with another agent;
+  acceptance criteria are executable commands written in the plan before
+  implementation; the gate runs once per run, at its end.
+
 ## Phase header
 
 Before a run starts, the orchestrator writes the approved header to
@@ -37,8 +47,7 @@ this session. After the run is accepted and committed, delete the file.
 
 - Only roster roles from `~/.claude/agents/` are dispatched, named `<role>·<task>`
   (`implementer·T17`, `code-reviewer·P4`).
-- Model, effort and maxTurns come from the role definition; never override them in a
-  spawn.
+- Model and effort come from the role definition; never override them in a spawn.
 - Agents edit with the Edit/Write tools, not shell heredocs, and keep tool output
   short (pipe long output through `tail`/`grep`).
 - Agents never commit. There is one commit per run, made by the orchestrator after
@@ -59,8 +68,8 @@ this session. After the run is accepted and committed, delete the file.
   that it cannot settle from the repo.
 - After round 3 the agent is closed and the manager decides: accept, a new agent with a
   better brief, or ask Matej.
-- Turns inside a round are not limited by rule. The story points bound the spend;
-  maxTurns in the role definition is only the hard stop.
+- Turns are never limited (no turn cap in roles or spawns). Rounds and story points are
+  the only bounds.
 - Hand-backs carry a brief or a report (≤ 3k tokens) and file paths, never a transcript.
 
 ## Required tooling
@@ -73,7 +82,7 @@ this session. After the run is accepted and committed, delete the file.
 
 - `ralph-loop` runs only when Matej types `/ralph-loop` himself, scoped to one task,
   with `--max-iterations`.
-- Fix rounds per task: at most `fix_rounds_max` (default 2), then stop and report.
+- Fix rounds per task: at most `fix_rounds_max` (default 3), then escalate to Matej.
 
 ## Karpathy principles
 
@@ -86,8 +95,9 @@ Source: forrestchang/andrej-karpathy-skills (CLAUDE.md, MIT).
 3. **Surgical Changes** — touch only what the task needs; match existing style; every
    changed line traces to the request.
 4. **Goal-Driven Execution** — turn tasks into verifiable goals and loop until
-   verified. Amendment: the loop is bounded by maxTurns and the phase budget; when a
-   bound is reached, stop and report.
+   verified. Amendment: the loop is
+   bounded by rounds (≤ 3 per agent) and the story-point budget; when a bound is
+   reached, stop and report.
 
 ## Story points
 

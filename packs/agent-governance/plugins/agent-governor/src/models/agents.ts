@@ -25,7 +25,7 @@ export function agentsModel(input: { agents: AgentStats[]; header: PhaseHeader |
     const n = s.task.startsWith('T') ? s.task.slice(1) : ''
     return {
       name: `${s.role}·${s.task}`, title: (n && h?.task_titles?.[n]) || s.title || `${s.role}·${s.task}`, role: s.role, weight, weightColor, model: s.model, effort: s.effort,
-      steps: p.total ? `${p.done}/${p.total}${p.current ? ` · ${p.current}` : ''}` : `${s.turns}/${s.maxTurns} turns`,
+      steps: p.total ? `${p.done}/${p.total}${p.current ? ` · ${p.current}` : ''}` : `${s.turns} turns`,
       points: `SP ${pointsOf(spent)}/${pointsOf(budget)} · left ${Math.max(0, pointsOf(budget - spent))}`,
       level: r >= 1 || s.state === 'paused' ? 'alert' : r >= 0.7 ? 'warn' : 'ok',
       ctx: `${Math.round((s.context / window) * 100)}%`, tokens: fmtTokens(s.tokens), cost: fmtCost(s.cost), elapsed: fmtElapsed((s.endedAt ?? now) - s.startedAt),

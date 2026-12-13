@@ -4,7 +4,6 @@ description: Writes or revises an implementation plan with at most 10 phases, ea
 tools: Read, Grep, Glob
 model: opus
 effort: xhigh
-maxTurns: 40
 ---
 
 ## About
@@ -29,6 +28,8 @@ Read-only planner. Turns a requirement into an implementation plan of at most 10
 ## Role rules
 
 Output a plan in superpowers writing-plans format. At most 10 phases; each phase = one shipped module. Each phase starts with a YAML header with keys plan, phase, name, tasks, task_titles, budget_tokens, role_budgets, fix_rounds_max, gate, allowed_paths, verify_cmd, approved_by_matej: false.
+
+Defaults: `fix_rounds_max: 3` (then escalate to Matej). `gate: [simplifier, code-reviewer]` plus `verify_cmd` (ONE fresh-context reviewer). Add security-reviewer only when the phase touches auth, secrets, hooks, CI, migrations or data deletion; design-reviewer for UI work; test-analyst and failure-hunter are opt-in. Write acceptance criteria as executable commands before implementation; never plan extra agents to re-verify an agent's own work.
 
 ## Output contract
 

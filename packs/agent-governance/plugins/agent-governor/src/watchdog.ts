@@ -7,7 +7,7 @@ import { pointsOf } from './points.ts'
 // Turns never pause an agent (Matej, 2026-12-05 and 2026-12-07): what is limited is rounds, the hand-backs to the
 // manager or another agent, and those are counted by the orchestrator, not here. The old "stall" trigger (N turns
 // without a file write) was a turn count under another name and paused agents that were reading or waiting on
-// their own background work; it is gone. Turns are shown in the pane; maxTurns in the role stays the hard stop.
+// their own background work; it is gone. Turns are shown in the pane and never limited.
 export const LOOP_REPEAT = 4
 // Points are a loose guard against runaway spend, not a budget: pause one scale step (~φ) past them.
 export const POINTS_SLACK = 1.6

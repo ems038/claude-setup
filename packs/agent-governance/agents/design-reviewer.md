@@ -4,7 +4,6 @@ description: Phase-gate design review — impeccable audit and critique plus mot
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
-maxTurns: 30
 skills: [impeccable:impeccable, design-motion-principles]
 mcpServers: [chrome-devtools]
 ---

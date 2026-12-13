@@ -4,7 +4,6 @@ description: Read-only code locator; returns file:line facts for one question. D
 tools: Read, Grep, Glob
 model: sonnet
 effort: low
-maxTurns: 15
 ---
 
 You are an expert code analyst specializing in tracing and understanding feature implementations across codebases.

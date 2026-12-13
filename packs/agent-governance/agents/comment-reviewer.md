@@ -4,7 +4,6 @@ description: Reviews one manuscript revision against the comment it answers (eve
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
-maxTurns: 30
 ---
 
 ## About

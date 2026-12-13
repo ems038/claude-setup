@@ -4,7 +4,6 @@ description: Revises a manuscript (LaTeX) for exactly one co-author or referee c
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: opus
 effort: high
-maxTurns: 60
 ---
 
 ## About

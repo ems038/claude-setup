@@ -21,7 +21,12 @@ for (const [role, spec] of Object.entries(ROSTER)) {
     expect(fm.name).toBe(role)
     expect(fm.model).toBe(spec.model)
     expect(fm.effort).toBe(spec.effort)
-    expect(Number(fm.maxTurns)).toBe(spec.maxTurns)
+    expect(Object.keys(fm).join(' ')).not.toMatch(/max_?turns/i)
+    expect(Object.keys(spec).join(' ')).not.toMatch(/max_?turns/i)
+    // shell preloads must survive a non-git cwd or unset origin/HEAD
+    for (const m of text.matchAll(/(?:^|\s)!`([^`]+)`/gm)) expect(m[1]).toContain('||')
+    // built-in review skills preload `git diff origin/HEAD...` fatally
+    expect(fm.skills ?? '').not.toMatch(/\b(security-review|code-review)\b/)
     expect(text).not.toMatch(/PROACTIVELY|MUST BE USED/i)
     expect(text).toContain('## Output contract')
     // head contract (docs/skill-authoring.md): governance blocks in lines 1-100

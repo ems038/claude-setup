@@ -29,8 +29,8 @@ cd claude-setup
     structure, plus the semantic-scholar / research-hub / notebooklm MCPs.
   - **LaTeX** → MacTeX toolchain + `.tex` working rules.
 - **Catalog of 16 MCP** servers with descriptions and required keys.
-- **Accuracy rules** — Definition of Done (code-simplifier → superpowers review
-  → done), a TDD contract, multi-perspective verify, commit=vault-update, and
+- **Accuracy rules** — Definition of Done (executable goal → TDD → one gate at the end
+  of the run → commit on a feature branch → acceptance = merge), commit=vault-update, and
   deterministic enforcement hooks (secret-scan on push, session memory
   load, vault-commit-guard, pre-compact reminder).
 - **Latest versions** of everything — no pins.

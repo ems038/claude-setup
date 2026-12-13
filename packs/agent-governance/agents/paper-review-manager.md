@@ -4,7 +4,6 @@ description: Chairs the paper-review team for one unit - weighs the reviewers' f
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: opus
 effort: high
-maxTurns: 40
 ---
 
 ## About

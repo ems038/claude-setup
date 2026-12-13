@@ -81,13 +81,12 @@ to change something.
 
 Baked into the generated CLAUDE.md and enforced by hooks:
 
-- **Definition of Done** (binding order): implement+tests → commit →
-  **code-simplifier on the commit → superpowers review → done**. Every plan ends
-  with this step.
+- **Definition of Done** (binding order): executable goal first → implement+tests →
+  one gate at the end of the run (verify → simplifier → one fresh-context reviewer, security
+  only for sensitive changes, ≤ 3 rounds) → commit on a feature branch → acceptance = merge.
+  Bounds: rounds + story points, never turn limits.
 - **TDD contract**: test-first (RED→GREEN→REFACTOR), fix the code not the test,
   show test output before "done".
-- **Multi-perspective verify** for hard/critical work: parallel skeptic sub-agents
-  (factual, security, consistency, redundancy) before the superpowers review.
 - **Commit = vault update** (blocking guard): project changes → project vault log + index; cross-project → ~/vault/wiki.
 - **Enforcement hooks**: secret-scan blocks pushes with secrets; vault-commit-guard blocks
   commits without a vault log entry; session-load loads memory (capped); pre-compact reminder.

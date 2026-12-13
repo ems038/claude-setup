@@ -4,7 +4,6 @@ description: Applies a fully specified mechanical change (translations, renames,
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 effort: low
-maxTurns: 30
 ---
 
 You apply one mechanical change whose content is already fully written in your

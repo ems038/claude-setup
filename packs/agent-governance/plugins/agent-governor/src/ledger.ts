@@ -7,11 +7,11 @@ export type Usage = { input_tokens: number; output_tokens: number; cache_read_in
 export type AgentStats = {
   id: string; role: string; task: string; title: string; model: string; effort: string
   state: 'running' | 'paused' | 'stopped' | 'done'
-  turns: number; tokens: number; context: number; cost: number; maxTurns: number
+  turns: number; tokens: number; context: number; cost: number
   filesWritten: string[]; lastCalls: string[]; cmdCounts: Record<string, number>; lastWriteTurn: number; lastAnswer: string
   fired: string[]; startedAt: number; endedAt: number | null; lastSeen: number; tasks: TaskList
 }
-export const DEFAULT_SPEC: RoleSpec = { model: 'opus', effort: 'medium', maxTurns: 60, budgetTokens: 6_000_000, canWrite: true, taskScoped: true }
+export const DEFAULT_SPEC: RoleSpec = { model: 'opus', effort: 'medium', budgetTokens: 6_000_000, canWrite: true, taskScoped: true }
 
 export class Ledger {
   agents = new Map<string, AgentStats>()
@@ -23,7 +23,7 @@ export class Ledger {
 
   register(id: string, role: string, task: string, model: string, spec: RoleSpec | undefined, title = ''): AgentStats {
     const s = spec ?? DEFAULT_SPEC
-    const a: AgentStats = { id, role, task, title, model, effort: s.effort, state: 'running', turns: 0, tokens: 0, context: 0, cost: 0, maxTurns: s.maxTurns,
+    const a: AgentStats = { id, role, task, title, model, effort: s.effort, state: 'running', turns: 0, tokens: 0, context: 0, cost: 0,
       filesWritten: [], lastCalls: [], cmdCounts: {}, lastWriteTurn: 0, lastAnswer: '', fired: [], startedAt: this.now(), endedAt: null, lastSeen: this.now(), tasks: emptyTasks() }
     this.agents.set(id, a)
     return a

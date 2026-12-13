@@ -88,27 +88,27 @@ banner or replies are verbose, caveman is not active — fix before relying on i
 
 ## Definition of Done — binding order
 
-A task/plan is "done" ONLY after this sequence completes successfully, not before:
+A run (one phase, or several when the user says so) is "done" ONLY after:
 
-1. **Implementation + tests** per the TDD contract (below).
-2. **Commit** the changes (Conventional Commits).
-3. **code-simplifier agent** runs ON the commit — simplify while preserving behavior.
-4. **superpowers review** (verification-before-completion) runs AFTER code-simplifier.
-5. The task is `done` **only when that last superpowers review has run and passed.**
+1. **Goal first:** acceptance criteria as executable commands (a named test/build passes),
+   written in the plan/spec before implementation; acceptance tests are committed first and
+   the implementation may not weaken them.
+2. **Implementation + tests** per the TDD contract; evidence = the command and its output.
+   Don't instruct agents to double-check their own work with another agent — current models
+   verify their own work; a second copy of the same task adds cost, not quality.
+3. **Gate once per run, at its end:** verify (tests/lint/build with output) → simplifier →
+   **one** fresh-context code reviewer (`/code-review` or the code-reviewer role).
+   security-reviewer only when the run touches auth, secrets, hooks, CI, migrations or data
+   deletion; design-reviewer for UI. Other reviewers on request. At most 3 fix rounds, then
+   escalate to the user.
+4. **Commit on green** to a feature branch (Conventional Commits) + vault update (enforced by
+   `vault-commit-guard`). Agents never commit.
+5. **The user's acceptance = merge** to the default branch (squash if one commit is wanted).
 
-The order is binding: **code-simplifier → superpowers review → done.**
-Never mark a task/plan complete before step 5. This step belongs in EVERY plan.
-
-Additionally as needed: `/code-review` on the diff (large changes → higher effort
-level, or `ultra` for cloud multi-agent), `/security-review` for changes touching
-inputs, auth, or data.
-
-### Multi-perspective verify (hard/critical changes)
-
-BEFORE step 4, spawn parallel **skeptic sub-agents**, each from a different lens —
-factual correctness, security, consistency with existing code/decisions,
-redundancy/duplication. Independent verification beats a single linear pass.
-Resolve findings before the superpowers review.
+**Bounds:** rounds (≤ 3 hand-backs per agent) and the story-point budget only. Never a turn
+limit (`maxTurns`, "stop after N turns"), not even in `/goal` conditions.
+Sources: Anthropic "Prompting Claude Opus 5", Claude Code best practices, "Harness design for
+long-running apps" (one evaluation at the end of a run).
 
 ## TDD / testing contract
 
@@ -164,4 +164,4 @@ Pack `packs/agent-governance/` (constitution: `packs/agent-governance/rules.md`)
 Summary for the global CLAUDE.md: hierarchy planner → orchestrator → manager → Matej;
 one gate and one commit per run (a run = one phase by default, or several phases when Matej says so; ≤ 10 phases per plan); agents never commit; roster roles only,
 named `<role>·<task>`; model per role; ralph-loop only on Matej's explicit command;
-Karpathy principles with loops bounded by maxTurns and the phase budget.
+Karpathy principles with loops bounded by rounds and the story-point budget (never by turns).

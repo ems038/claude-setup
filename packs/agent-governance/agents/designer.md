@@ -4,7 +4,6 @@ description: Designs and builds UI with the impeccable workflow inside one task'
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: opus
 effort: high
-maxTurns: 80
 skills: [impeccable:impeccable, ui-ux-pro-max:ui-ux-pro-max, humanizer]
 mcpServers: [stitch, chrome-devtools]
 ---

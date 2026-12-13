@@ -4,7 +4,6 @@ description: Implements exactly one plan task with TDD inside its allowed paths.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: opus
 effort: medium
-maxTurns: 60
 skills: [superpowers:test-driven-development]
 ---
 

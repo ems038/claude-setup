@@ -8,7 +8,7 @@ export function buildPacket(s: AgentStats, t: Trigger, brief: { goal: string; al
   const p = {
     agent: `${s.role}·${s.task}`, trigger: t,
     brief: { goal: clip(brief.goal, 1500), allowed_paths: brief.allowed, story_points: brief.points, points_spent: brief.spent },
-    metrics: { turns: s.turns, max_turns: s.maxTurns, tokens: s.tokens, context: s.context, files_written: s.filesWritten.slice(-20), turns_since_write: s.turns - s.lastWriteTurn },
+    metrics: { turns: s.turns, tokens: s.tokens, context: s.context, files_written: s.filesWritten.slice(-20), turns_since_write: s.turns - s.lastWriteTurn },
     last_tool_calls: s.lastCalls.slice(-10).map((c) => clip(c, 160)),
     last_message_excerpt: clip(s.lastAnswer, 2000),
   }

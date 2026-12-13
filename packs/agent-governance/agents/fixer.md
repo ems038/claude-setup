@@ -4,7 +4,6 @@ description: Fixes only the listed review findings for one task. Dispatched by t
 tools: Read, Edit, Bash, Grep, Glob
 model: opus
 effort: medium
-maxTurns: 30
 ---
 
 ## About

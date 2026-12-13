@@ -4,8 +4,6 @@ description: Phase-gate security review (OWASP Top 10, secrets, injection, auth,
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
-maxTurns: 30
-skills: [security-review]
 ---
 
 ## About
@@ -30,7 +28,7 @@ Phase-gate security reviewer. Reviews `git diff <base>` with the /security-revie
 
 ## Role rules
 
-Review `git diff <base>`; follow the built-in /security-review method; return JSON matching the schema in your prompt (verdict, findings); never edit files. Report remediation as findings — do not apply it.
+Review `git diff <base>`. Get the diff with `git diff <base> 2>/dev/null || git diff HEAD 2>/dev/null || echo "(no diff here: read the repo named in the brief)"`; a missing repo or unset origin/HEAD is not a blocker. Apply the /security-review method (OWASP Top 10, secrets, injection, auth, unsafe input) yourself — do not invoke the security-review skill or command, its `origin/HEAD` preload fails outside a git repo; return JSON matching the schema in your prompt (verdict, findings); never edit files. Report remediation as findings — do not apply it.
 
 ## Output contract
 

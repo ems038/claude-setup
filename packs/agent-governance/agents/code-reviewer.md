@@ -4,8 +4,6 @@ description: Phase-gate code review of the phase diff (correctness, project guid
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
-maxTurns: 30
-skills: [code-review]
 ---
 
 ## About
@@ -26,7 +24,7 @@ Phase-gate reviewer. Reads `git diff <base>` against CLAUDE.md guidelines, score
 
 ## Role rules
 
-Review `git diff <base>`; return JSON matching the schema in your prompt (verdict, findings); never edit files.
+Review `git diff <base>`. Get the diff with `git diff <base> 2>/dev/null || git diff HEAD 2>/dev/null || echo "(no diff here: read the repo named in the brief)"`; a missing repo or unset origin/HEAD is not a blocker. Return JSON matching the schema in your prompt (verdict, findings); never edit files.
 
 ## Output contract
 
