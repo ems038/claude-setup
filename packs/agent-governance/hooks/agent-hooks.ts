@@ -3,13 +3,12 @@
 //   guard        PreToolUse: no push/PR/spawn, writes only inside the agent's allowed paths
 //   intervention UserPromptSubmit: untagged prompts are the owner's; counted, never a round
 //   attention    Notification: logged; inside tmux opens an attach pane (max 3)
-import { appendFileSync, existsSync, mkdirSync, realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import { readState, rootOf, writeState, type SessionRecord } from '../bin/lib/state.ts'
+import { logEvent, MAX_PANES, pathPrefix, readState, rootOf, shortId, writeState, type SessionRecord } from '../bin/lib/state.ts'
 
 const OWN_FILES = new Set(['.claude/agent-report.json', '.claude/agent-question.md'])
-const MAX_PANES = 3
 
 type Ctx = { root: string; name: string; rec: SessionRecord }
 
@@ -41,8 +40,8 @@ function writable(path: string, cwd: string, rec: SessionRecord, root: string): 
   const rel = relative(wt, real)
   if (OWN_FILES.has(rel)) return true
   return rec.allowedPaths.some((p) => {
-    const prefix = p.replace(/^\.\//, '').split('*')[0]
-    return prefix !== '' && (rel === prefix.replace(/\/$/, '') || rel.startsWith(prefix.endsWith('/') ? prefix : prefix + '/') || rel === prefix)
+    const prefix = pathPrefix(p)
+    return prefix !== '' && under(rel, prefix.replace(/\/$/, ''))
   })
 }
 
@@ -87,25 +86,21 @@ function guard(e: any): number {
   const ctx = context(e.cwd ?? '')
   if (!ctx) return 0
   const deny = (why: string) => { console.error(`agent-guard (${ctx.name}): ${why}`); return 2 }
+  const denyWrite = (p: string) => deny(`write outside your allowed paths: ${p} (allowed: ${ctx.rec.allowedPaths.join(', ') || 'none'})`)
+  const outside = (p: string) => !writable(p, e.cwd, ctx.rec, ctx.root)
   const input = e.tool_input ?? {}
   if (e.tool_name === 'Bash') {
     const cmd = String(input.command ?? '')
     const why = forbidden(cmd)
     if (why) return deny(why)
-    const bad = shellTargets(cmd).find((p) => !writable(p, e.cwd, ctx.rec, ctx.root))
-    return bad ? deny(`write outside your allowed paths: ${bad} (allowed: ${ctx.rec.allowedPaths.join(', ') || 'none'})`) : 0
+    const bad = shellTargets(cmd).find(outside)
+    return bad ? denyWrite(bad) : 0
   }
   if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(e.tool_name)) {
     const p = String(input.file_path ?? input.notebook_path ?? '')
-    return p && !writable(p, e.cwd, ctx.rec, ctx.root) ? deny(`write outside your allowed paths: ${p} (allowed: ${ctx.rec.allowedPaths.join(', ') || 'none'})`) : 0
+    return p && outside(p) ? denyWrite(p) : 0
   }
   return 0
-}
-
-function logEvent(root: string, event: object): void {
-  const file = join(root, '.superpowers/runs/events.jsonl')
-  mkdirSync(dirname(file), { recursive: true })
-  appendFileSync(file, JSON.stringify({ ts: new Date().toISOString(), ...event }) + '\n')
 }
 
 function intervention(e: any): number {
@@ -128,7 +123,7 @@ function attention(e: any): number {
   const titles = Bun.spawnSync([tmux, 'list-panes', '-a', '-F', '#{pane_title}']).stdout.toString().split('\n')
   const agentPanes = titles.filter((t) => t.startsWith('agent:'))
   if (agentPanes.includes(`agent:${ctx.name}`) || agentPanes.length >= MAX_PANES) return 0
-  const pane = Bun.spawnSync([tmux, 'split-window', '-h', '-l', '80', '-P', '-F', '#{pane_id}', `claude attach ${ctx.rec.sessionId.slice(0, 8)}`]).stdout.toString().trim()
+  const pane = Bun.spawnSync([tmux, 'split-window', '-h', '-l', '80', '-P', '-F', '#{pane_id}', `claude attach ${shortId(ctx.rec.sessionId)}`]).stdout.toString().trim()
   if (pane) Bun.spawnSync([tmux, 'select-pane', '-t', pane, '-T', `agent:${ctx.name}`])
   return 0
 }

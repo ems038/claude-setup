@@ -6,16 +6,14 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { METER_DIR, readMeter } from './lib/meter.ts'
-import { MAX_ROUNDS, readState, TOKENS_PER_POINT, type SessionRecord } from './lib/state.ts'
+import { projectRoot } from './lib/cli.ts'
+import { ACTIVE, MAX_PANES, MAX_ROUNDS, readState, shortId, TOKENS_PER_POINT, type SessionRecord } from './lib/state.ts'
 
 export type BoardRow = {
   name: string; role: string; task: string; sessionId: string; state: string; waitingFor: string | null; round: number
   spSpent: number | null; spTotal: number; status: SessionRecord['status']; branch: string; lastReport: string | null; interventions: number
 }
 type AgentRow = { id?: string; sessionId?: string; state?: string | null; waitingFor?: string | null }
-
-const MAX_PANES = 3
-const LIVE = new Set(['running', 'paused'])
 
 function lastReport(worktree: string): string | null {
   const report = join(worktree, '.claude/agent-report.json')
@@ -29,13 +27,13 @@ function lastReport(worktree: string): string | null {
 
 export function boardRows(root: string, agents: AgentRow[], meterDir: string): BoardRow[] {
   return Object.values(readState(root).sessions).map((rec) => {
-    const agent = agents.find((a) => a.sessionId === rec.sessionId || a.id === rec.sessionId.slice(0, 8))
+    const agent = agents.find((a) => a.sessionId === rec.sessionId || a.id === shortId(rec.sessionId))
     const meter = readMeter(meterDir, rec.sessionId)
     return {
       name: rec.name, role: rec.role, task: rec.task, sessionId: rec.sessionId,
       state: agent?.state ?? '-', waitingFor: agent?.waitingFor ?? null, round: rec.round,
       spSpent: meter ? Math.round((meter.tokens / TOKENS_PER_POINT) * 10) / 10 : null, spTotal: rec.storyPoints,
-      status: !agent && LIVE.has(rec.status) ? 'lost' : rec.status, branch: rec.branch,
+      status: !agent && ACTIVE.has(rec.status) ? 'lost' : rec.status, branch: rec.branch,
       lastReport: lastReport(rec.worktree), interventions: rec.ownerInterventions,
     }
   })
@@ -62,7 +60,7 @@ export function attentionPanes(rows: BoardRow[], tmux: (args: string[]) => strin
   for (const r of rows) {
     if (free <= 0) return
     if (r.status !== 'running' || !(r.state === 'blocked' || r.waitingFor) || open.includes(`agent:${r.name}`)) continue
-    const pane = tmux(['split-window', '-v', '-l', '20', '-P', '-F', '#{pane_id}', `claude attach ${r.sessionId.slice(0, 8)}`]).trim()
+    const pane = tmux(['split-window', '-v', '-l', '20', '-P', '-F', '#{pane_id}', `claude attach ${shortId(r.sessionId)}`]).trim()
     if (pane) tmux(['select-pane', '-t', pane, '-T', `agent:${r.name}`])
     free--
   }
@@ -75,7 +73,7 @@ function listAgents(root: string): AgentRow[] {
 
 if (import.meta.main) {
   const argv = process.argv.slice(2)
-  const root = (await Bun.$`git rev-parse --show-toplevel`.quiet().nothrow().text()).trim() || process.cwd()
+  const root = await projectRoot()
   const watch = argv.includes('--watch') ? Number(argv[argv.indexOf('--watch') + 1] ?? 3) : 0
   const tmux = (args: string[]) => Bun.spawnSync(['tmux', ...args]).stdout.toString()
   const once = () => {

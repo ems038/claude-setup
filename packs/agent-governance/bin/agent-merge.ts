@@ -6,10 +6,11 @@
 // Exit 0 merged, 1 refused/conflict, 2 usage.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { runClaude, type ClaudeResult } from './agent-spawn.ts'
-import { readState, writeState } from './lib/state.ts'
+import { runClaude, type RunClaude } from './agent-spawn.ts'
+import { finish, projectRoot } from './lib/cli.ts'
+import { OPEN, readState, shortId, updateSession } from './lib/state.ts'
 
-export type MergeDeps = { runClaude: (args: string[], cwd: string) => Promise<ClaudeResult> }
+export type MergeDeps = { runClaude: RunClaude }
 
 const IDENT = { GIT_AUTHOR_NAME: 'agent-governance', GIT_AUTHOR_EMAIL: 'agents@localhost', GIT_COMMITTER_NAME: 'agent-governance', GIT_COMMITTER_EMAIL: 'agents@localhost' }
 
@@ -30,7 +31,7 @@ export async function mergeAgent(argv: string[], root: string, deps: MergeDeps):
   const [name, flag, into] = argv
   if (!name || (flag && (flag !== '--into' || !into))) return { code: 2, out: 'usage: agent-merge <name> [--into <branch>]' }
   const rec = readState(root).sessions[name]
-  if (!rec || !['done', 'paused', 'running'].includes(rec.status)) return { code: 1, out: `no mergeable session named ${name}` }
+  if (!rec || !OPEN.has(rec.status)) return { code: 1, out: `no mergeable session named ${name}` }
   if (git(root, 'status', '--porcelain', '--untracked-files=no').out) return { code: 1, out: 'refused: the root has uncommitted changes' }
   if (into && git(root, 'switch', '-q', into).code !== 0) return { code: 1, out: `cannot switch to ${into}` }
   if (existsSync(rec.worktree)) {
@@ -50,16 +51,11 @@ export async function mergeAgent(argv: string[], root: string, deps: MergeDeps):
   }
   const commit = git(root, 'commit', '-q', '-m', subject(rec.task, rec.worktree, name))
   if (commit.code !== 0) return { code: 1, out: `commit failed: ${commit.out}` }
-  await deps.runClaude(['rm', rec.sessionId.slice(0, 8)], root)
-  const state = readState(root)
-  state.sessions[name] = { ...state.sessions[name], status: 'merged' }
-  writeState(root, state)
+  await deps.runClaude(['rm', shortId(rec.sessionId)], root)
+  updateSession(root, name, { status: 'merged' })
   return { code: 0, out: `${name} merged into ${git(root, 'branch', '--show-current').out}` }
 }
 
 if (import.meta.main) {
-  const root = (await Bun.$`git rev-parse --show-toplevel`.quiet().nothrow().text()).trim() || process.cwd()
-  const res = await mergeAgent(process.argv.slice(2), root, { runClaude })
-  console[res.code === 0 ? 'log' : 'error'](res.out)
-  process.exit(res.code)
+  finish(await mergeAgent(process.argv.slice(2), await projectRoot(), { runClaude }))
 }

@@ -1,5 +1,5 @@
 // Run state of agent sessions: one JSON file per project root, written atomically.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 export type SessionStatus = 'running' | 'paused' | 'done' | 'merged' | 'failed' | 'lost'
@@ -22,10 +22,16 @@ export type SessionRecord = {
 export type RunState = { run: string; sessions: Record<string, SessionRecord> }
 
 export const SESSIONS_FILE = '.superpowers/runs/sessions.json'
+export const EVENTS_FILE = '.superpowers/runs/events.jsonl'
 export const WORKTREES_DIR = '.claude/worktrees'
 export const MAX_ROUNDS = 3
 export const MAX_RUNNING = 4
+export const MAX_PANES = 3
 export const TOKENS_PER_POINT = 250_000
+/** Sessions that hold a slot: counted by the spawn limit, checked for path clashes. */
+export const ACTIVE: ReadonlySet<string> = new Set(['running', 'paused'])
+/** Sessions that can still be re-briefed or merged. */
+export const OPEN: ReadonlySet<string> = new Set(['running', 'paused', 'done'])
 
 export function readState(root: string): RunState {
   const file = join(root, SESSIONS_FILE)
@@ -41,15 +47,36 @@ export function writeState(root: string, s: RunState): void {
   renameSync(tmp, file)
 }
 
-export function sessionName(role: string, task: string): string {
-  return `${role}-${task}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+/** Read-modify-write of one record against the latest state on disk. */
+export function updateSession(root: string, name: string, patch: Partial<SessionRecord>): void {
+  const state = readState(root)
+  state.sessions[name] = { ...state.sessions[name], ...patch }
+  writeState(root, state)
 }
 
-const prefix = (p: string) => p.replace(/^\.\//, '').split('*')[0]
+export function logEvent(root: string, event: object): void {
+  const file = join(root, EVENTS_FILE)
+  mkdirSync(dirname(file), { recursive: true })
+  appendFileSync(file, JSON.stringify({ ts: new Date().toISOString(), ...event }) + '\n')
+}
+
+export function slug(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+export function sessionName(role: string, task: string): string {
+  return slug(`${role}-${task}`)
+}
+
+/** The 8-character id that stop / rm / attach take. */
+export const shortId = (sessionId: string) => sessionId.slice(0, 8)
+
+/** Literal part of an allowed-path glob: `./src/**` → `src/`. */
+export const pathPrefix = (p: string) => p.replace(/^\.\//, '').split('*')[0]
 
 export function pathsOverlap(a: string[], b: string[]): boolean {
   return a.some((x) => b.some((y) => {
-    const [px, py] = [prefix(x), prefix(y)]
+    const [px, py] = [pathPrefix(x), pathPrefix(y)]
     return px.startsWith(py) || py.startsWith(px)
   }))
 }

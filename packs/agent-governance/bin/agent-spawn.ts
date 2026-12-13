@@ -5,13 +5,14 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_ROUNDS, MAX_RUNNING, pathsOverlap, readState, sessionName, WORKTREES_DIR, writeState, type SessionRecord } from './lib/state.ts'
+import { finish, projectRoot } from './lib/cli.ts'
+import { ACTIVE, MAX_ROUNDS, MAX_RUNNING, pathsOverlap, readState, sessionName, updateSession, WORKTREES_DIR } from './lib/state.ts'
 
 export type ClaudeResult = { code: number; stdout: string; stderr: string }
-export type Deps = { agentsDir: string; now: () => string; runClaude: (args: string[], cwd: string) => Promise<ClaudeResult> }
+export type RunClaude = (args: string[], cwd: string) => Promise<ClaudeResult>
+export type Deps = { agentsDir: string; now: () => string; runClaude: RunClaude }
 
 const WRITERS = new Set(['implementer', 'mechanic', 'designer', 'motion-designer', 'fixer', 'simplifier', 'paper-editor'])
-const ACTIVE = new Set(['running', 'paused'])
 // Deny rules hold even in bypass mode: defense in depth next to the agent-guard hook.
 const SESSION_SETTINGS = JSON.stringify({
   remoteControlAtStartup: false,
@@ -69,14 +70,11 @@ export async function spawnAgent(argv: string[], root: string, deps: Deps): Prom
   if (res.code !== 0 || !shortId) return { code: 1, out: `spawn failed: ${res.stderr.trim() || res.stdout.trim()}` }
   const listed = await deps.runClaude(['agents', '--json'], root)
   const found = (JSON.parse(listed.stdout || '[]') as { id: string; sessionId?: string }[]).find((s) => s.id === shortId)
-  const record: SessionRecord = {
+  updateSession(root, name, {
     name, role: a.role, task: a.task, sessionId: found?.sessionId ?? shortId,
     worktree: join(root, WORKTREES_DIR, name), branch: `worktree-${name}`, storyPoints: a.points, round: 0,
     status: 'running', ownerInterventions: 0, allowedPaths: a.paths, startedAt: deps.now(),
-  }
-  const fresh = readState(root)
-  fresh.sessions[name] = record
-  writeState(root, fresh)
+  })
   return { code: 0, out: name }
 }
 
@@ -87,10 +85,7 @@ export async function runClaude(args: string[], cwd: string): Promise<ClaudeResu
 }
 
 if (import.meta.main) {
-  const root = (await Bun.$`git rev-parse --show-toplevel`.quiet().nothrow().text()).trim() || process.cwd()
-  const res = await spawnAgent(process.argv.slice(2), root, {
+  finish(await spawnAgent(process.argv.slice(2), await projectRoot(), {
     agentsDir: join(homedir(), '.claude', 'agents'), now: () => new Date().toISOString(), runClaude,
-  })
-  console[res.code === 0 ? 'log' : 'error'](res.out)
-  process.exit(res.code)
+  }))
 }

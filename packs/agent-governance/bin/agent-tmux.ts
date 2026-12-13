@@ -4,10 +4,10 @@
 // `agent-board --watch 3` on the right (it opens attach panes for blocked agents), working /
 // blocked / done counts in the status line. Re-running attaches to the existing layout.
 import { basename } from 'node:path'
+import { projectRoot } from './lib/cli.ts'
+import { slug } from './lib/state.ts'
 
 export type TmuxRun = (args: string[]) => { code: number; out: string }
-
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export function tmuxLayout(root: string, env: Record<string, string | undefined>, tmux: TmuxRun): { code: number; out: string } {
   const session = `agents-${slug(basename(root))}`
@@ -28,9 +28,7 @@ export function tmuxLayout(root: string, env: Record<string, string | undefined>
 
 if (import.meta.main) {
   const argv = process.argv.slice(2)
-  const root = argv[0] === '--root' && argv[1]
-    ? argv[1]
-    : (await Bun.$`git rev-parse --show-toplevel`.quiet().nothrow().text()).trim() || process.cwd()
+  const root = argv[0] === '--root' && argv[1] ? argv[1] : await projectRoot()
   const run: TmuxRun = (args) => {
     const interactive = args[0] === 'attach-session'
     const p = Bun.spawnSync(['tmux', ...args], interactive ? { stdio: ['inherit', 'inherit', 'inherit'] } : {})
