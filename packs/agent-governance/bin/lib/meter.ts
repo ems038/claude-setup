@@ -9,7 +9,7 @@ import { TOKENS_PER_POINT } from './state.ts'
 export const METER_DIR = join(homedir(), '.claude', 'agent-meter')
 
 export type MeterFile = { sessionId: string; byType: Record<string, number>; tokens: number; costUsd: number; updatedAt: string }
-type Point = { sessionId: string; metric: 'tokens' | 'cost'; type: string; value: number; cumulative: boolean }
+type Point = { sessionId: string; metric: 'tokens' | 'cost'; type: string; model: string; value: number; cumulative: boolean }
 
 const SLACK = 1.6
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/ // used in file names: never a path
@@ -32,7 +32,7 @@ function points(otlp: any): Point[] {
         const sessionId = a['session.id']
         const value = Number(dp.asDouble ?? dp.asInt ?? 0)
         if (!sessionId || !SESSION_ID.test(sessionId) || sessionId === 'agents' || !Number.isFinite(value) || value < 0) continue
-        out.push({ sessionId, metric, type: a.type || 'total', value, cumulative: body.aggregationTemporality === 2 })
+        out.push({ sessionId, metric, type: a.type || 'total', model: a.model || '', value, cumulative: body.aggregationTemporality === 2 })
       }
     }
   }
@@ -64,7 +64,7 @@ export function applyOtlp(otlp: unknown, dir: string): void {
   const files = new Map<string, MeterFile>()
   for (const p of points(otlp)) {
     const f = files.get(p.sessionId) ?? readMeter(dir, p.sessionId) ?? { sessionId: p.sessionId, byType: {}, tokens: 0, costUsd: 0, updatedAt: '' }
-    const key = `${p.metric}:${p.type}`
+    const key = `${p.metric}:${p.type}:${p.model}`
     f.byType[key] = p.cumulative ? Math.max(f.byType[key] ?? 0, p.value) : (f.byType[key] ?? 0) + p.value
     files.set(p.sessionId, f)
   }
@@ -88,13 +88,41 @@ export async function forward(url: string, token: string, payload: object, fetch
   }
 }
 
-export type MeterOptions = { port: number; dir: string; pollMs: number; onPoll?: () => Promise<void> }
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])
+
+/** Why a forward target must not be used, or null. Bearer tokens never travel over plain http. */
+export function forwardProblem(url: string, token: string): string | null {
+  if (!token) return 'no token file: forwarding disabled'
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'https:' && !LOOPBACK.has(u.hostname)) return `refusing ${u.protocol}// to ${u.hostname}: use https`
+  } catch { return `bad forward url: ${url}` }
+  return null
+}
+
+/** Forwards snapshots; after a failure waits 5 s, 10 s, … up to 60 s before trying again. */
+export class Forwarder {
+  private failures = 0
+  private nextAt = 0
+  constructor(private url: string, private token: string, private now: () => number = Date.now, private fetchImpl: typeof fetch = fetch) {}
+  async send(payload: object): Promise<boolean> {
+    if (this.now() < this.nextAt) return false
+    const ok = await forward(this.url, this.token, payload, this.fetchImpl)
+    this.failures = ok ? 0 : this.failures + 1
+    this.nextAt = ok ? 0 : this.now() + Math.min(60_000, 5_000 * 2 ** (this.failures - 1))
+    return ok
+  }
+}
+
+export type MeterOptions = { port: number; dir: string; pollMs: number; onPoll?: () => Promise<void>; log?: (msg: string) => void }
 
 export function startMeter(o: MeterOptions) {
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: o.port,
     async fetch(req) {
+      const host = (req.headers.get('host') ?? '').replace(/:\d+$/, '')
+      if (!LOOPBACK.has(host)) return new Response('misdirected request', { status: 421 }) // DNS rebinding
       const path = new URL(req.url).pathname
       if (req.method !== 'POST' || !path.startsWith('/v1/')) return new Response('not found', { status: 404 })
       // application/json only: a browser cannot send it cross-origin without a preflight we never answer
@@ -106,7 +134,8 @@ export function startMeter(o: MeterOptions) {
     },
   })
   if (o.pollMs > 0 && o.onPoll) {
-    const tick = () => o.onPoll!().catch(() => {}).finally(() => setTimeout(tick, o.pollMs))
+    const log = o.log ?? ((m: string) => console.error(m))
+    const tick = () => o.onPoll!().catch((err) => log(`agent-meter poll failed: ${err}`)).finally(() => setTimeout(tick, o.pollMs))
     setTimeout(tick, o.pollMs)
   }
   return server

@@ -281,7 +281,7 @@ fix_rounds_max: 3
 gate: [verify, simplifier, code-reviewer, security-reviewer]
 allowed_paths: {"12": ["packs/agent-governance/rules.md", "packs/agent-governance/install.sh", "packs/agent-governance/install.md", "packs/agent-governance/agents/", "CLAUDE.md", "profiles/power.md", "packs/context-management/templates/project-CLAUDE.md", "claude-setup.md", "README.md"], "13": ["packs/agent-governance/docs/"]}
 verify_cmd: "cd packs/agent-governance && bun test ./tests && bash install.sh --target $(mktemp -d)"
-approved_by_matej: false
+approved_by_matej: true
 ```
 
 ### Task 12: Docs + installer
@@ -290,6 +290,19 @@ approved_by_matej: false
 - [ ] `install.sh`: link `bin/*` into `~/.local/bin` (`agent-spawn` … `agent-tmux`), copy `skills/phase-run/` into `~/.claude/skills/`, add the three hooks to `~/.claude/settings.json`, telemetry env (Task 7), meter service; `--target` mode for tests writes nothing outside the target.
 - [ ] Setup `CLAUDE.md` step 7b, `profiles/power.md`, global summary text, project template: "agents = background sessions via `agent-spawn`; overview `agent-tmux` / `agent-board`".
 - [ ] Test (`tests/install.test.ts`): `install.sh --target <tmp>` creates the links and settings entries in `<tmp>` only. Commit `docs(governance): agent sessions setup`.
+
+### Task 12a: Deferred minors from the phase 1–3 gate (added 2026-12-14, Matej)
+
+- vault-commit-guard skips `worktree-*` branches only inside agent sessions (`CLAUDE_CODE_AGENT` set).
+- agent-board strips control characters from agent-controlled text.
+- agent-meter: Host header must be loopback; cumulative key includes `model`; poll errors logged; forwarder backs off; https required unless loopback; no forwarding without a token; drop `OTEL_LOGS_EXPORTER`.
+- agent-merge: keeps the user's git identity, stops a running session first, undoes `--into` on failure, cleans a failed commit, slugs the scope.
+- install.sh: plist/systemd generated with escaping and the forward flags; meter dir 0700, token file 0600.
+Each item: failing test first, then the fix.
+
+### Task 12b: Sandbox for agent sessions (added 2026-12-14)
+
+- `SESSION_SETTINGS` gains the Claude Code sandbox (writes confined to the worktree + the repo's `.git`, no escape hatch, network allow-list without GitHub push); verified in the Task 13 smoke (a write outside the worktree via python is refused by the OS).
 
 ### Task 13: Install on Matej's Mac + end-to-end smoke
 

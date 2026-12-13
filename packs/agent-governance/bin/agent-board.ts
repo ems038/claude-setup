@@ -39,7 +39,12 @@ export function boardRows(root: string, agents: AgentRow[], meterDir: string): B
   })
 }
 
-const cell = (s: string, w: number) => (s.length > w ? s.slice(0, w - 1) + '…' : s.padEnd(w))
+// agent-controlled text: strip C0/C1 controls so a report cannot drive the terminal (OSC 52 etc.)
+const clean = (s: string) => s
+  .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, '') // OSC … BEL/ST
+  .replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '') // CSI
+  .replace(/[\x00-\x1f\x7f-\x9f]/g, '')
+const cell = (raw: string, w: number) => { const s = clean(raw); return s.length > w ? s.slice(0, w - 1) + '…' : s.padEnd(w) }
 
 export function renderTable(rows: BoardRow[]): string {
   const line = (n: string, st: string, r: string, sp: string, status: string, rep: string) =>

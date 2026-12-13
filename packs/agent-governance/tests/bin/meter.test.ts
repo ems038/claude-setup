@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { applyOtlp, forward, readMeter, spState, startMeter, sumTokens } from '../../bin/lib/meter.ts'
+import { applyOtlp, forward, Forwarder, forwardProblem, readMeter, spState, startMeter, sumTokens } from '../../bin/lib/meter.ts'
 
 const attr = (key: string, v: string) => ({ key, value: { stringValue: v } })
 const point = (session: string, type: string, value: number) => ({ attributes: [attr('session.id', session), attr('type', type)], asDouble: value })
@@ -84,4 +84,46 @@ test('bad values are ignored: NaN, negative, cumulative going backwards; a corru
   expect(existsSync(join(dir, 'agents.json'))).toBe(false)
   writeFileSync(join(dir, 's2.json'), '{corrupt')
   expect(readMeter(dir, 's2')).toBeNull()
+})
+
+test('requests with a non-loopback Host header are refused (DNS rebinding)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meter-'))
+  const server = startMeter({ port: 0, dir, pollMs: 0 })
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.port}/v1/metrics`, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', host: 'evil.example' } })
+    expect(res.status).toBe(421)
+  } finally {
+    server.stop(true)
+  }
+})
+
+test('cumulative totals keep models apart', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meter-'))
+  const withModel = (model: string, v: number) => ({ attributes: [attr('session.id', 's1'), attr('type', 'input'), attr('model', model)], asDouble: v })
+  applyOtlp(otlp(2, [withModel('opus', 100), withModel('sonnet', 40)]), dir)
+  expect(JSON.parse(readFileSync(join(dir, 's1.json'), 'utf8')).tokens).toBe(140)
+})
+
+test('poll errors are logged, not swallowed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meter-'))
+  const logged: string[] = []
+  const server = startMeter({ port: 0, dir, pollMs: 5, onPoll: async () => { throw new Error('agents listing failed') }, log: (m) => logged.push(m) })
+  await Bun.sleep(40)
+  server.stop(true)
+  expect(logged.some((m) => m.includes('agents listing failed'))).toBe(true)
+})
+
+test('forwarding needs a token and https unless the target is loopback, and backs off after failures', async () => {
+  expect(forwardProblem('http://example.com/ingest', 'tok')).toContain('https')
+  expect(forwardProblem('https://aios.example/ingest', '')).toContain('token')
+  expect(forwardProblem('http://127.0.0.1:8000/ingest', 'tok')).toBeNull()
+  let now = 0
+  let calls = 0
+  const f = new Forwarder('http://127.0.0.1:1/x', 'tok', () => now, async () => { calls++; throw new Error('down') })
+  await f.send({})
+  await f.send({})
+  expect(calls).toBe(1)
+  now = 10_000
+  await f.send({})
+  expect(calls).toBe(2)
 })

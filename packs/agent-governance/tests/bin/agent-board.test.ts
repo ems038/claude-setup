@@ -70,3 +70,10 @@ test('attention panes are tagged @agent, open for blocked or waiting agents, at 
   attentionPanes(rows, tmux('30'))
   expect(calls.filter((c) => c[0] === 'split-window')).toHaveLength(0)
 })
+
+test('agent-controlled text cannot carry terminal escape sequences', () => {
+  const row = { name: 'a\x1b[2Jb', state: 'done', waitingFor: null, round: 0, spSpent: 1, spTotal: 2, status: 'done', lastReport: 'ok\x1b]52;c;ZXZpbA==\x07evil\x9b', sessionId: 'x' } as unknown as BoardRow
+  const out = renderTable([row])
+  expect(out).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/)
+  expect(out).toContain('okevil')
+})

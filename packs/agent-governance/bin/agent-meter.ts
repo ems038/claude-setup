@@ -2,12 +2,12 @@
 // agent-meter serve [--port 4318] [--forward <url>] [--token-file <f>]   OTLP receiver + poller
 // agent-meter status <sessionId>                                          print one meter file
 // Meter files live in ~/.claude/agent-meter/; agents.json there is the latest `claude agents`.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { enforceAll } from './agent-enforce.ts'
 import { runClaude } from './agent-spawn.ts'
-import { forward, METER_DIR, readMeter, startMeter } from './lib/meter.ts'
+import { Forwarder, forwardProblem, METER_DIR, readMeter, startMeter } from './lib/meter.ts'
 
 function flag(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(name)
@@ -21,7 +21,10 @@ if (import.meta.main) {
   } else if (cmd === 'serve') {
     const url = flag(argv, '--forward')
     const tokenFile = flag(argv, '--token-file')
-    const token = tokenFile ? readFileSync(tokenFile, 'utf8').trim() : ''
+    const token = tokenFile && existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : ''
+    const problem = url ? forwardProblem(url, token) : null
+    if (problem) console.error(`agent-meter: ${problem}`)
+    const forwarder = url && !problem ? new Forwarder(url, token) : null
     const server = startMeter({
       port: Number(flag(argv, '--port') ?? 4318), dir: METER_DIR, pollMs: 5000,
       onPoll: async () => {
@@ -29,9 +32,9 @@ if (import.meta.main) {
         const agents = JSON.parse(res.stdout || '[]') as { sessionId?: string; cwd?: string }[]
         writeFileSync(join(METER_DIR, 'agents.json'), JSON.stringify(agents))
         await enforceAll(agents, METER_DIR, { runClaude })
-        if (url) {
+        if (forwarder) {
           const meters = Object.fromEntries(agents.flatMap((a) => (a.sessionId ? [[a.sessionId, readMeter(METER_DIR, a.sessionId)]] : [])))
-          await forward(url, token, { agents, meters })
+          await forwarder.send({ agents, meters })
         }
       },
     })

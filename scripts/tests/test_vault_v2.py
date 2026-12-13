@@ -438,7 +438,9 @@ def test_commit_guard_skips_agent_worktree_branches(tmp_path):
     payload = {"cwd": str(repo), "tool_input": {"command": "git " + "commit -m x"}}
     assert run_hook("vault-commit-guard.sh", payload, env).returncode == 2
     git(repo, "switch", "-q", "-c", "worktree-implementer-t1", env=env)
-    assert run_hook("vault-commit-guard.sh", payload, env).returncode == 0
+    assert run_hook("vault-commit-guard.sh", payload, env).returncode == 2  # owner's own worktree session
+    agent_env = dict(env, CLAUDE_CODE_AGENT="implementer")
+    assert run_hook("vault-commit-guard.sh", payload, agent_env).returncode == 0
 
 
 def test_commit_guard_ignores_commit_text_inside_heredocs_and_quotes(tmp_path):

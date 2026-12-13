@@ -105,3 +105,37 @@ test('refuses a branch that touches .claude/ or files outside the allowed paths'
   expect(r2.out).toContain('.claude/settings.json')
   expect(git(dotclaude.root, 'status', '--porcelain', '--untracked-files=no')).toBe('')
 })
+
+// --- deferred minors -----------------------------------------------------------------------------
+
+test('integration commits keep the user identity, slug the scope and stop a running session first', async () => {
+  const { root, wt, name, calls, deps } = setup()
+  git(root, 'config', 'user.name', 'Matej')
+  git(root, 'config', 'user.email', 'm@example.com')
+  const s = readState(root)
+  s.sessions[name] = { ...s.sessions[name], status: 'running', task: 'T 17/a·b' }
+  writeState(root, s)
+  writeFileSync(join(wt, 'b.txt'), 'x\n')
+  const env = { ...process.env }
+  delete env.GIT_AUTHOR_NAME; delete env.GIT_AUTHOR_EMAIL; delete env.GIT_COMMITTER_NAME; delete env.GIT_COMMITTER_EMAIL
+  const res = await mergeAgent([name], root, deps, env)
+  expect(res.code).toBe(0)
+  expect(git(root, 'log', '-1', '--format=%an|%s')).toBe('Matej|feat(t-17-a-b): add parser module')
+  expect(calls[0]).toEqual(['stop', '1234abcd'])
+})
+
+test('a failed merge restores the original branch and a failed commit leaves nothing staged', async () => {
+  const { root, wt, name, deps } = setup()
+  git(root, 'branch', 'other')
+  writeFileSync(join(wt, 'a.txt'), 'outside\n')
+  git(wt, 'commit', '-q', '-am', 'outside paths')
+  expect((await mergeAgent([name, '--into', 'other'], root, deps)).code).toBe(1)
+  expect(git(root, 'branch', '--show-current')).toBe('main')
+  const second = setup()
+  writeFileSync(join(second.wt, 'b.txt'), 'x\n')
+  mkdirSync(join(second.root, '.git/hooks'), { recursive: true })
+  writeFileSync(join(second.root, '.git/hooks/pre-commit'), '#!/bin/sh\nexit 1\n')
+  Bun.spawnSync(['chmod', '+x', join(second.root, '.git/hooks/pre-commit')])
+  expect((await mergeAgent([second.name], second.root, second.deps)).code).toBe(1)
+  expect(git(second.root, 'status', '--porcelain', '--untracked-files=no')).toBe('')
+})
