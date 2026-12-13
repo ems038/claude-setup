@@ -41,7 +41,28 @@ test('the server binds 127.0.0.1 and writes meter files from OTLP posts', async 
     const res = await fetch(`http://127.0.0.1:${server.port}/v1/metrics`, { method: 'POST', body: JSON.stringify(otlp(1, [point('s9', 'output', 5)])), headers: { 'content-type': 'application/json' } })
     expect(res.status).toBe(200)
     expect(JSON.parse(readFileSync(join(dir, 's9.json'), 'utf8')).tokens).toBe(5)
-    expect((await fetch(`http://127.0.0.1:${server.port}/v1/logs`, { method: 'POST', body: '{}' })).status).toBe(200)
+    expect((await fetch(`http://127.0.0.1:${server.port}/v1/logs`, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(200)
+  } finally {
+    server.stop(true)
+  }
+})
+
+test('session ids that are not plain ids are ignored (no path traversal)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meter-'))
+  const evil = `../../escape-${crypto.randomUUID()}`
+  applyOtlp(otlp(1, [point(evil, 'input', 1), point('ok-id_1', 'input', 2)]), dir)
+  expect(existsSync(join(dir, `${evil}.json`))).toBe(false)
+  expect(existsSync(join(dir, 'ok-id_1.json'))).toBe(true)
+  expect(sumTokens(otlp(1, [point('a/b', 'input', 1)]))).toEqual({})
+})
+
+test('the server rejects non-JSON content types (browser simple requests)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meter-'))
+  const server = startMeter({ port: 0, dir, pollMs: 0 })
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.port}/v1/metrics`, { method: 'POST', body: JSON.stringify(otlp(1, [point('s1', 'input', 1)])), headers: { 'content-type': 'text/plain' } })
+    expect(res.status).toBe(415)
+    expect(existsSync(join(dir, 's1.json'))).toBe(false)
   } finally {
     server.stop(true)
   }

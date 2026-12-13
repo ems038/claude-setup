@@ -9,6 +9,7 @@ export type MeterFile = { sessionId: string; byType: Record<string, number>; tok
 type Point = { sessionId: string; metric: 'tokens' | 'cost'; type: string; value: number; cumulative: boolean }
 
 const SLACK = 1.6
+const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/ // used in file names: never a path
 const METRICS: Record<string, Point['metric']> = { 'claude_code.token.usage': 'tokens', 'claude_code.cost.usage': 'cost' }
 
 function attrs(list: any[] = []): Record<string, string> {
@@ -26,7 +27,7 @@ function points(otlp: any): Point[] {
       for (const dp of body.dataPoints ?? []) {
         const a = { ...resource, ...attrs(dp.attributes) }
         const sessionId = a['session.id']
-        if (!sessionId) continue
+        if (!sessionId || !SESSION_ID.test(sessionId)) continue
         out.push({ sessionId, metric, type: a.type || 'total', value: Number(dp.asDouble ?? dp.asInt ?? 0), cumulative: body.aggregationTemporality === 2 })
       }
     }
@@ -45,6 +46,7 @@ export function spState(tokens: number, points: number): 'ok' | 'over' {
 }
 
 export function readMeter(dir: string, sessionId: string): MeterFile | null {
+  if (!SESSION_ID.test(sessionId)) return null
   const file = join(dir, `${sessionId}.json`)
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as MeterFile) : null
 }
@@ -87,6 +89,8 @@ export function startMeter(o: MeterOptions) {
     async fetch(req) {
       const path = new URL(req.url).pathname
       if (req.method !== 'POST' || !path.startsWith('/v1/')) return new Response('not found', { status: 404 })
+      // application/json only: a browser cannot send it cross-origin without a preflight we never answer
+      if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return new Response('unsupported media type', { status: 415 })
       if (path === '/v1/metrics') {
         try { applyOtlp(await req.json(), o.dir) } catch { return new Response('bad request', { status: 400 }) }
       }
