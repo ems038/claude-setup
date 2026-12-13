@@ -30,8 +30,11 @@ test('spawns a background session with the exact flags and records it', async ()
   const res = await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/a/', 'tests/a/', '--points', '3'], root, deps)
   expect(res).toEqual({ code: 0, out: 'implementer-t1' })
   const bg = calls[0]
-  expect(bg.slice(0, 11)).toEqual(['--bg', '--worktree', 'implementer-t1', '--name', 'implementer-t1', '--agent', 'implementer',
-    '--permission-mode', 'bypassPermissions', '--settings', '{"remoteControlAtStartup": false}'])
+  expect(bg.slice(0, 10)).toEqual(['--bg', '--worktree', 'implementer-t1', '--name', 'implementer-t1', '--agent', 'implementer',
+    '--permission-mode', 'bypassPermissions', '--settings'])
+  const settings = JSON.parse(bg[10])
+  expect(settings.remoteControlAtStartup).toBe(false)
+  expect(settings.permissions.deny).toEqual(expect.arrayContaining(['Bash(git push:*)', 'Bash(gh pr create:*)', 'Bash(claude:*)', 'Bash(agent-spawn:*)']))
   const prompt = bg[11]
   expect(prompt.startsWith('[agent-brief] Implement the parser.')).toBe(true)
   expect(prompt).toContain('never push')

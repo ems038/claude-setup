@@ -12,6 +12,11 @@ export type Deps = { agentsDir: string; now: () => string; runClaude: (args: str
 
 const WRITERS = new Set(['implementer', 'mechanic', 'designer', 'motion-designer', 'fixer', 'simplifier', 'paper-editor'])
 const ACTIVE = new Set(['running', 'paused'])
+// Deny rules hold even in bypass mode: defense in depth next to the agent-guard hook.
+const SESSION_SETTINGS = JSON.stringify({
+  remoteControlAtStartup: false,
+  permissions: { deny: ['Bash(git push:*)', 'Bash(gh pr create:*)', 'Bash(gh pr merge:*)', 'Bash(claude:*)', 'Bash(agent-spawn:*)'] },
+})
 const USAGE = 'usage: agent-spawn <role> <task> --brief <file> [--paths <glob>…] [--points <n>]'
 
 function parse(argv: string[]) {
@@ -59,7 +64,7 @@ export async function spawnAgent(argv: string[], root: string, deps: Deps): Prom
   }
   const prompt = `[agent-brief] ${readFileSync(a.brief, 'utf8').trim()}\n${footer(a.paths)}`
   const res = await deps.runClaude(['--bg', '--worktree', name, '--name', name, '--agent', a.role,
-    '--permission-mode', 'bypassPermissions', '--settings', '{"remoteControlAtStartup": false}', prompt], root)
+    '--permission-mode', 'bypassPermissions', '--settings', SESSION_SETTINGS, prompt], root)
   const shortId = res.stdout.match(/claude attach (\w+)/)?.[1]
   if (res.code !== 0 || !shortId) return { code: 1, out: `spawn failed: ${res.stderr.trim() || res.stdout.trim()}` }
   const listed = await deps.runClaude(['agents', '--json'], root)
