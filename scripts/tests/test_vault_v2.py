@@ -417,6 +417,18 @@ def test_commit_guard_follows_cd_anywhere_and_fails_open_on_variables(tmp_path):
     assert guard("cd {} && git status && cd {} && {}".format(other, repo, commit)) == 2
 
 
+def test_commit_guard_sees_commits_on_their_own_line(tmp_path):
+    home, env = setup_home(tmp_path)
+    repo = make_repo(home, "aios", env)
+    subprocess.run([sys.executable, str(SCRIPTS / "vault-scaffold"), str(repo)], env=env, check=True,
+                   capture_output=True)
+    os.utime(home / "vault" / "projects" / "aios" / "log.md", (1, 1))
+    cases = [(repo, "git add -A\ngit " + "commit -m x"), (home, "cd {}\ngit ".format(repo) + "commit -m x")]
+    for cwd, command in cases:
+        payload = {"cwd": str(cwd), "tool_input": {"command": command}}
+        assert run_hook("vault-commit-guard.sh", payload, env).returncode == 2, command
+
+
 def test_commit_guard_skips_agent_worktree_branches(tmp_path):
     home, env = setup_home(tmp_path)
     repo = make_repo(home, "aios", env)

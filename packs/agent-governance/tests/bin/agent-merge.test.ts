@@ -10,7 +10,7 @@ const git = (cwd: string, ...args: string[]) => {
   return p.stdout.toString().trim()
 }
 
-function setup(report: object | null = { status: 'done', summary: 'add parser module' }) {
+function setup(report: object | null = { status: 'done', summary: 'add parser module' }, allowedPaths = ['src/', 'b.txt']) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'merge-')))
   git(root, 'init', '-q', '-b', 'main')
   writeFileSync(join(root, 'a.txt'), 'base\n')
@@ -25,7 +25,7 @@ function setup(report: object | null = { status: 'done', summary: 'add parser mo
   }
   writeState(root, { run: 'r', sessions: { [name]: {
     name, role: 'implementer', task: 't1', sessionId: '1234abcd-5555', worktree: wt, branch: `worktree-${name}`,
-    storyPoints: 3, round: 0, status: 'done', ownerInterventions: 0, allowedPaths: ['src/'], startedAt: 'x',
+    storyPoints: 3, round: 0, status: 'done', ownerInterventions: 0, allowedPaths, startedAt: 'x',
   } } })
   const calls: string[][] = []
   const deps: MergeDeps = { runClaude: async (args) => { calls.push(args); return { code: 0, stdout: '', stderr: '' } } }
@@ -75,4 +75,33 @@ test('refuses when the root has uncommitted tracked changes or nothing to merge'
   const dirty = await mergeAgent([name], root, deps)
   expect(dirty.code).toBe(1)
   expect(dirty.out).toContain('uncommitted')
+})
+
+test('the branch name is recomputed from the session name, never taken from state', async () => {
+  const { root, wt, name, deps } = setup()
+  writeFileSync(join(wt, 'b.txt'), 'x\n')
+  const s = readState(root)
+  s.sessions[name].branch = '--strategy=evil'
+  writeState(root, s)
+  const res = await mergeAgent([name], root, deps)
+  expect(res.code).toBe(0)
+  expect(git(root, 'log', '-1', '--format=%s')).toBe('feat(t1): add parser module')
+})
+
+test('refuses a branch that touches .claude/ or files outside the allowed paths', async () => {
+  const outside = setup()
+  writeFileSync(join(outside.wt, 'a.txt'), 'outside the allowed src/\n')
+  git(outside.wt, 'commit', '-q', '-am', 'edit outside')
+  const r1 = await mergeAgent([outside.name], outside.root, outside.deps)
+  expect(r1.code).toBe(1)
+  expect(r1.out).toContain('outside allowed paths: a.txt')
+  const dotclaude = setup()
+  mkdirSync(join(dotclaude.wt, '.claude'), { recursive: true })
+  writeFileSync(join(dotclaude.wt, '.claude/settings.json'), '{"hooks":{}}')
+  git(dotclaude.wt, 'add', '-f', '.claude/settings.json')
+  git(dotclaude.wt, 'commit', '-q', '-m', 'sneaky hook')
+  const r2 = await mergeAgent([dotclaude.name], dotclaude.root, dotclaude.deps)
+  expect(r2.code).toBe(1)
+  expect(r2.out).toContain('.claude/settings.json')
+  expect(git(dotclaude.root, 'status', '--porcelain', '--untracked-files=no')).toBe('')
 })

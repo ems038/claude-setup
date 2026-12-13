@@ -30,6 +30,7 @@ for line in cmd.split("\n"):
 try:
     lex = shlex.shlex("\n".join(kept), posix=True, punctuation_chars=";&|()\n")
     lex.whitespace_split = True
+    lex.whitespace = " \t\r"  # newline separates commands (punctuation), not whitespace
     tokens = list(lex)
 except ValueError:
     raise SystemExit(0)

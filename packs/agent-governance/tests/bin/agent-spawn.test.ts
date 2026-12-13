@@ -29,7 +29,7 @@ test('spawns a background session with the exact flags and records it', async ()
   const { root, brief, calls, deps } = setup()
   const res = await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/a/', 'tests/a/', '--points', '3'], root, deps)
   expect(res).toEqual({ code: 0, out: 'implementer-t1' })
-  const bg = calls[0]
+  const bg = calls.find((c) => c[0] === "--bg")!
   expect(bg.slice(0, 10)).toEqual(['--bg', '--worktree', 'implementer-t1', '--name', 'implementer-t1', '--agent', 'implementer',
     '--permission-mode', 'bypassPermissions', '--settings'])
   const settings = JSON.parse(bg[10])
@@ -79,4 +79,56 @@ test('usage errors exit 2 and a failed spawn leaves no record', async () => {
   const res = await spawnAgent(['implementer', 'T9', '--brief', brief, '--paths', 'z/'], root, failing)
   expect(res.code).toBe(1)
   expect(readState(root).sessions['implementer-t9']).toBeUndefined()
+})
+
+// --- review fixes -------------------------------------------------------------------------------
+
+function listing(rows: object[][]) {
+  // successive `claude agents --json` answers; the last one repeats
+  let n = 0
+  return () => JSON.stringify(rows[Math.min(n++, rows.length - 1)])
+}
+
+test('the post-spawn lookup matches on the session id prefix, retries, and fails loudly without a match', async () => {
+  const { root, brief, deps } = setup()
+  const answers = listing([[], [], [{ sessionId: '1234abcd-5555-6666', name: 'implementer-t1' }]])
+  const retrying: Deps = { ...deps, sleep: async () => {}, runClaude: async (args) => args[0] === 'agents'
+    ? { code: 0, stdout: answers(), stderr: '' } : { code: 0, stdout: '  claude attach 1234abcd    open in this terminal\n', stderr: '' } }
+  expect((await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/'], root, retrying)).code).toBe(0)
+  expect(readState(root).sessions['implementer-t1'].sessionId).toBe('1234abcd-5555-6666')
+  const never: Deps = { ...retrying, runClaude: async (args) => args[0] === 'agents'
+    ? { code: 0, stdout: '[]', stderr: '' } : { code: 0, stdout: '  claude attach 9999aaaa    open\n', stderr: '' } }
+  const res = await spawnAgent(['implementer', 'T2', '--brief', brief, '--paths', 'lib/'], root, never)
+  expect(res.code).toBe(1)
+  expect(res.out).toContain('not listed')
+  expect(readState(root).sessions['implementer-t2']).toBeUndefined()
+})
+
+test('refuses names that are still open or whose worktree exists; lost sessions free their slot', async () => {
+  const { root, brief, deps } = setup()
+  writeState(root, { run: 'r', sessions: { 'implementer-t1': { name: 'implementer-t1', role: 'implementer', status: 'done', allowedPaths: ['x/'], sessionId: 'dead0000-1' } as any } })
+  expect((await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'y/'], root, deps)).out).toContain('duplicate')
+  mkdirSync(join(root, '.claude/worktrees/implementer-t3'), { recursive: true })
+  expect((await spawnAgent(['implementer', 'T3', '--brief', brief, '--paths', 'z/'], root, deps)).out).toContain('worktree exists')
+  const sessions: Record<string, any> = {}
+  for (const n of ['a', 'b', 'c', 'd']) sessions[`code-reviewer-${n}`] = { name: `code-reviewer-${n}`, role: 'code-reviewer', status: 'running', allowedPaths: [], sessionId: `${n}${n}${n}${n}0000-x` }
+  writeState(root, { run: 'r', sessions })
+  const res = await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/'], root, deps)
+  expect(res.code).toBe(0)
+  expect(readState(root).sessions['code-reviewer-a'].status).toBe('lost')
+})
+
+test('a held spawn lock refuses instead of racing, and agent files are excluded from git', async () => {
+  const { root, brief, deps } = setup()
+  Bun.spawnSync(['git', 'init', '-q', root])
+  mkdirSync(join(root, '.superpowers/runs'), { recursive: true })
+  writeFileSync(join(root, '.superpowers/runs/spawn.lock'), String(process.pid))
+  const locked = await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/'], root, { ...deps, sleep: async () => {} })
+  expect(locked.code).toBe(1)
+  expect(locked.out).toContain('another spawn')
+  Bun.spawnSync(['rm', join(root, '.superpowers/runs/spawn.lock')])
+  expect((await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/'], root, deps)).code).toBe(0)
+  const exclude = await Bun.file(join(root, '.git/info/exclude')).text()
+  expect(exclude).toContain('.claude/agent-report.json')
+  expect(exclude).toContain('.claude/agent-question.md')
 })

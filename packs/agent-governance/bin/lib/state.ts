@@ -83,6 +83,6 @@ export function pathsOverlap(a: string[], b: string[]): boolean {
 
 /** `<root>/.claude/worktrees/<name>/…` → { root, name }; anything else → null. */
 export function rootOf(path: string): { root: string; name: string } | null {
-  const m = path.match(/^(.*)\/\.claude\/worktrees\/([^/]+)/)
+  const m = path.match(/^(.*?)\/\.claude\/worktrees\/([^/]+)/)
   return m ? { root: m[1], name: m[2] } : null
 }

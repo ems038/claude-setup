@@ -30,8 +30,9 @@ function points(otlp: any): Point[] {
       for (const dp of body.dataPoints ?? []) {
         const a = { ...resource, ...attrs(dp.attributes) }
         const sessionId = a['session.id']
-        if (!sessionId || !SESSION_ID.test(sessionId)) continue
-        out.push({ sessionId, metric, type: a.type || 'total', value: Number(dp.asDouble ?? dp.asInt ?? 0), cumulative: body.aggregationTemporality === 2 })
+        const value = Number(dp.asDouble ?? dp.asInt ?? 0)
+        if (!sessionId || !SESSION_ID.test(sessionId) || sessionId === 'agents' || !Number.isFinite(value) || value < 0) continue
+        out.push({ sessionId, metric, type: a.type || 'total', value, cumulative: body.aggregationTemporality === 2 })
       }
     }
   }
@@ -51,7 +52,11 @@ export function spState(tokens: number, points: number): 'ok' | 'over' {
 export function readMeter(dir: string, sessionId: string): MeterFile | null {
   if (!SESSION_ID.test(sessionId)) return null
   const file = join(dir, `${sessionId}.json`)
-  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as MeterFile) : null
+  try {
+    return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as MeterFile) : null
+  } catch {
+    return null // a corrupt file must not stop enforcement for the other sessions
+  }
 }
 
 export function applyOtlp(otlp: unknown, dir: string): void {
@@ -60,7 +65,7 @@ export function applyOtlp(otlp: unknown, dir: string): void {
   for (const p of points(otlp)) {
     const f = files.get(p.sessionId) ?? readMeter(dir, p.sessionId) ?? { sessionId: p.sessionId, byType: {}, tokens: 0, costUsd: 0, updatedAt: '' }
     const key = `${p.metric}:${p.type}`
-    f.byType[key] = p.cumulative ? p.value : (f.byType[key] ?? 0) + p.value
+    f.byType[key] = p.cumulative ? Math.max(f.byType[key] ?? 0, p.value) : (f.byType[key] ?? 0) + p.value
     files.set(p.sessionId, f)
   }
   for (const f of files.values()) {

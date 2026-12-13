@@ -2,15 +2,16 @@
 // agent-spawn <role> <task> --brief <file> [--paths <glob>…] [--points <n>]
 // Starts a governance agent as its own background Claude Code session in its own worktree and
 // records it in the run state. Exit 0 spawned (prints the session name), 1 refused, 2 usage.
-import { existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { finish, projectRoot } from './lib/cli.ts'
-import { ACTIVE, MAX_ROUNDS, MAX_RUNNING, pathsOverlap, readState, sessionName, updateSession, WORKTREES_DIR } from './lib/state.ts'
+import { ACTIVE, MAX_ROUNDS, MAX_RUNNING, OPEN, pathsOverlap, readState, sessionName, updateSession, WORKTREES_DIR, writeState } from './lib/state.ts'
 
 export type ClaudeResult = { code: number; stdout: string; stderr: string }
 export type RunClaude = (args: string[], cwd: string) => Promise<ClaudeResult>
-export type Deps = { agentsDir: string; now: () => string; runClaude: RunClaude }
+export type Deps = { agentsDir: string; now: () => string; runClaude: RunClaude; sleep?: (ms: number) => Promise<void> }
+type Listed = { id?: string; sessionId?: string; pid?: number | null }
 
 const WRITERS = new Set(['implementer', 'mechanic', 'designer', 'motion-designer', 'fixer', 'simplifier', 'paper-editor'])
 // Deny rules hold even in bypass mode: defense in depth next to the agent-guard hook.
@@ -31,7 +32,7 @@ function parse(argv: string[]) {
     else if (rest[i] === '--paths') while (rest[i + 1] && !rest[i + 1].startsWith('--')) paths.push(rest[++i])
     else return null
   }
-  if (!role || !task || role.startsWith('--') || !brief || !Number.isFinite(points)) return null
+  if (!role || !task || !/^[a-z0-9-]+$/.test(role) || !brief || !Number.isFinite(points) || points <= 0) return null
   return { role, task, brief, points, paths }
 }
 
@@ -49,29 +50,90 @@ function footer(paths: string[]): string {
   ].join('\n')
 }
 
+const LOCK = '.superpowers/runs/spawn.lock'
+const LOCK_STALE_MS = 60_000
+
+/** Exclusive lock around check → spawn → record, so two managers cannot both pass the limits. */
+async function withLock<T>(root: string, sleep: (ms: number) => Promise<void>, fn: () => Promise<T>): Promise<T | null> {
+  const file = join(root, LOCK)
+  mkdirSync(join(root, '.superpowers/runs'), { recursive: true })
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      closeSync(openSync(file, 'wx'))
+      try { return await fn() } finally { rmSync(file, { force: true }) }
+    } catch (err: any) {
+      if (err?.code !== 'EEXIST') throw err
+      if (Date.now() - statSync(file).mtimeMs > LOCK_STALE_MS) rmSync(file, { force: true })
+      else await sleep(200)
+    }
+  }
+  return null
+}
+
+function excludeAgentFiles(root: string): void {
+  const p = Bun.spawnSync(['git', '-C', root, 'rev-parse', '--git-common-dir'])
+  if (p.exitCode !== 0) return
+  const common = p.stdout.toString().trim()
+  const dir = join(isAbsolute(common) ? common : join(root, common), 'info')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'exclude')
+  const have = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  const missing = ['.claude/agent-report.json', '.claude/agent-question.md'].filter((l) => !have.split('\n').includes(l))
+  if (missing.length) appendFileSync(file, (have && !have.endsWith('\n') ? '\n' : '') + missing.join('\n') + '\n')
+}
+
+async function listed(deps: Deps, root: string): Promise<Listed[] | null> {
+  const res = await deps.runClaude(['agents', '--json', '--all'], root)
+  if (res.code !== 0) return null
+  try { return JSON.parse(res.stdout || '[]') as Listed[] } catch { return null }
+}
+
 export async function spawnAgent(argv: string[], root: string, deps: Deps): Promise<{ code: number; out: string }> {
   const a = parse(argv)
   if (!a) return { code: 2, out: USAGE }
   if (!existsSync(join(deps.agentsDir, `${a.role}.md`))) return { code: 1, out: `unknown role: ${a.role}` }
   if (!existsSync(a.brief)) return { code: 2, out: `brief not found: ${a.brief}` }
+  const sleep = deps.sleep ?? Bun.sleep
+  const res = await withLock(root, sleep, () => spawnLocked(a, root, deps, sleep))
+  return res ?? { code: 1, out: 'refused: another spawn is in progress (lock held); retry in a moment' }
+}
+
+async function spawnLocked(a: NonNullable<ReturnType<typeof parse>>, root: string, deps: Deps, sleep: (ms: number) => Promise<void>) {
   const name = sessionName(a.role, a.task)
   const state = readState(root)
+  const rows = await listed(deps, root)
+  if (rows) { // sessions that no longer exist free their slot
+    let changed = false
+    for (const rec of Object.values(state.sessions)) {
+      if (ACTIVE.has(rec.status) && rec.sessionId && !rows.some((r) => r.sessionId === rec.sessionId || r.id === rec.sessionId.slice(0, 8))) {
+        rec.status = 'lost'
+        changed = true
+      }
+    }
+    if (changed) writeState(root, state)
+  }
+  if (state.sessions[name] && OPEN.has(state.sessions[name].status)) return { code: 1, out: `duplicate: ${name} is ${state.sessions[name].status} and not merged` }
+  if (existsSync(join(root, WORKTREES_DIR, name))) return { code: 1, out: `refused: worktree exists for ${name}; merge or remove it first` }
   const live = Object.values(state.sessions).filter((s) => ACTIVE.has(s.status))
-  if (state.sessions[name] && ACTIVE.has(state.sessions[name].status)) return { code: 1, out: `duplicate: ${name} is already ${state.sessions[name].status}` }
   if (live.length >= MAX_RUNNING) return { code: 1, out: `refused: ${MAX_RUNNING} agents already running` }
   if (WRITERS.has(a.role)) {
     const clash = live.find((s) => WRITERS.has(s.role) && pathsOverlap(s.allowedPaths, a.paths))
     if (clash) return { code: 1, out: `refused: paths overlap with ${clash.name}` }
   }
+  excludeAgentFiles(root)
   const prompt = `[agent-brief] ${readFileSync(a.brief, 'utf8').trim()}\n${footer(a.paths)}`
   const res = await deps.runClaude(['--bg', '--worktree', name, '--name', name, '--agent', a.role,
     '--permission-mode', 'bypassPermissions', '--settings', SESSION_SETTINGS, prompt], root)
   const shortId = res.stdout.match(/claude attach (\w+)/)?.[1]
   if (res.code !== 0 || !shortId) return { code: 1, out: `spawn failed: ${res.stderr.trim() || res.stdout.trim()}` }
-  const listed = await deps.runClaude(['agents', '--json'], root)
-  const found = (JSON.parse(listed.stdout || '[]') as { id: string; sessionId?: string }[]).find((s) => s.id === shortId)
+  let found: Listed | undefined
+  for (let attempt = 0; attempt < 5 && !found; attempt++) {
+    if (attempt) await sleep(1000)
+    found = (await listed(deps, root))?.find((r) => r.id === shortId || r.sessionId?.startsWith(shortId))
+  }
+  if (!found?.sessionId) return { code: 1, out: `spawned ${shortId} but it is not listed by claude agents; stop it with: claude stop ${shortId}` }
   updateSession(root, name, {
-    name, role: a.role, task: a.task, sessionId: found?.sessionId ?? shortId,
+    name, role: a.role, task: a.task, sessionId: found.sessionId,
     worktree: join(root, WORKTREES_DIR, name), branch: `worktree-${name}`, storyPoints: a.points, round: 0,
     status: 'running', ownerInterventions: 0, allowedPaths: a.paths, startedAt: deps.now(),
   })

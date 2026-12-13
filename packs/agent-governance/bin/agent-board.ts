@@ -55,13 +55,17 @@ export function counts(rows: BoardRow[]): string {
 }
 
 export function attentionPanes(rows: BoardRow[], tmux: (args: string[]) => string): void {
-  const open = tmux(['list-panes', '-a', '-F', '#{pane_title}']).split('\n').filter((t) => t.startsWith('agent:'))
+  // panes are tagged with the @agent option: `claude attach` rewrites pane titles
+  const open = tmux(['list-panes', '-a', '-F', '#{@agent}']).split('\n').filter(Boolean)
   let free = MAX_PANES - open.length
   for (const r of rows) {
     if (free <= 0) return
-    if (r.status !== 'running' || !(r.state === 'blocked' || r.waitingFor) || open.includes(`agent:${r.name}`)) continue
-    const pane = tmux(['split-window', '-v', '-l', '20', '-P', '-F', '#{pane_id}', `claude attach ${shortId(r.sessionId)}`]).trim()
-    if (pane) tmux(['select-pane', '-t', pane, '-T', `agent:${r.name}`])
+    if (r.status !== 'running' || !(r.state === 'blocked' || r.waitingFor) || open.includes(r.name)) continue
+    const id = shortId(r.sessionId)
+    if (!/^[A-Za-z0-9_-]{8}$/.test(id)) continue // goes into a shell command line
+    if (Number(tmux(['display-message', '-p', '#{pane_height}']).trim()) < 40) return // keep both panes ≥ 20 rows
+    const pane = tmux(['split-window', '-v', '-l', '20', '-P', '-F', '#{pane_id}', `claude attach ${id}`]).trim()
+    if (pane) tmux(['set-option', '-p', '-t', pane, '@agent', r.name])
     free--
   }
 }

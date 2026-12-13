@@ -21,7 +21,7 @@ function setup(allowedPaths = ['src/a/']) {
 function hook(name: string, payload: object, env: Record<string, string> = {}) {
   const p = Bun.spawnSync(['bash', join(HOOKS, 'agent-hook.sh'), name], {
     stdin: new TextEncoder().encode(JSON.stringify(payload)),
-    env: { ...process.env, CLAUDE_CODE_AGENT: 'implementer', ...env },
+    env: { ...process.env, CLAUDE_CODE_AGENT: 'implementer', CLAUDE_PROJECT_DIR: String((payload as { cwd?: string }).cwd ?? ''), ...env },
   })
   return { code: p.exitCode, err: p.stderr.toString(), out: p.stdout.toString() }
 }
@@ -107,4 +107,38 @@ test('attention logs always and opens a tmux pane only inside tmux and below 3 p
   expect(calls).toContain('claude attach 1234abcd')
   const events = readFileSync(join(root, '.superpowers/runs/events.jsonl'), 'utf8').trim().split('\n')
   expect(events).toHaveLength(2)
+})
+
+// --- review fixes -------------------------------------------------------------------------------
+
+test('identity comes from CLAUDE_PROJECT_DIR, so a fake worktree path in cwd cannot switch the guard off', () => {
+  const { wt } = setup()
+  const fake = join(wt, 'src/a/x/.claude/worktrees/z')
+  mkdirSync(fake, { recursive: true })
+  const r = hook('guard', { tool_name: 'Bash', tool_input: { command: 'git push' }, cwd: fake }, { CLAUDE_PROJECT_DIR: wt })
+  expect(r.code).toBe(2)
+})
+
+test('an agent worktree without a readable run record fails closed', () => {
+  const { root, wt } = setup()
+  writeFileSync(join(root, '.superpowers/runs/sessions.json'), '{broken')
+  expect(bash(wt, 'echo hi').code).toBe(2)
+  writeState(root, { run: 'r', sessions: {} })
+  expect(edit(wt, join(wt, 'src/a/x.ts')).code).toBe(2)
+  expect(hook('guard', { tool_name: 'Read', tool_input: { file_path: join(wt, 'src/a/x.ts') }, cwd: wt }).code).toBe(0)
+})
+
+test('quoted text is not mistaken for commands or redirect targets', () => {
+  const { wt } = setup()
+  for (const c of ['git commit -m "refactor: a -> b"', 'python3 -c "print(2>1)"', 'git commit -m "docs: claude hooks"', 'rg agent-spawn src/', "echo 'git push' > src/a/notes.txt"]) {
+    expect(bash(wt, c).code).toBe(0)
+  }
+})
+
+test('git escapes are blocked: global options, aliases, ref rewrites and other repos', () => {
+  const { wt } = setup()
+  for (const c of ['git --no-pager push', 'git -c alias.p=push p', 'git update-ref refs/heads/main HEAD', 'git -C ../../.. reset --hard', 'git branch -f main HEAD', 'echo x &> src/b/no.txt', 'cd ../../.. && echo x > src/a/f.ts', 'cp src/a/x.ts ../../../x.ts']) {
+    expect({ c, code: bash(wt, c).code }).toEqual({ c, code: 2 })
+  }
+  expect(bash(wt, 'git -C src/a status').code).toBe(0)
 })

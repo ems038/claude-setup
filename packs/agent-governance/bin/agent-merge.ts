@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runClaude, type RunClaude } from './agent-spawn.ts'
 import { finish, projectRoot } from './lib/cli.ts'
-import { OPEN, readState, shortId, updateSession } from './lib/state.ts'
+import { OPEN, pathPrefix, readState, shortId, updateSession } from './lib/state.ts'
 
 export type MergeDeps = { runClaude: RunClaude }
 
@@ -38,16 +38,23 @@ export async function mergeAgent(argv: string[], root: string, deps: MergeDeps):
     git(rec.worktree, 'add', '-A', '--', '.', ':!.claude')
     if (git(rec.worktree, 'diff', '--cached', '--quiet').code !== 0) git(rec.worktree, 'commit', '-q', '-m', `wip: ${name} uncommitted work`)
   }
-  const merged = git(root, 'merge', '--squash', rec.branch)
+  const branch = `worktree-${name}` // never from state: a crafted value could inject git options
+  const changed = git(root, 'diff', '--name-only', `HEAD...${branch}`).out.split('\n').filter(Boolean)
+  const touchesClaude = changed.filter((f) => f === '.claude' || f.startsWith('.claude/'))
+  if (touchesClaude.length) return { code: 1, out: `refused: the branch touches .claude/ (hooks/settings would run in the manager): ${touchesClaude.join(', ')}` }
+  const prefixes = rec.allowedPaths.map((p) => pathPrefix(p).replace(/\/$/, '')).filter(Boolean)
+  const outside = changed.filter((f) => !prefixes.some((p) => f === p || f.startsWith(p + '/')))
+  if (outside.length) return { code: 1, out: `refused: changes outside allowed paths: ${outside.join(', ')}` }
+  const merged = git(root, 'merge', '--squash', branch)
   if (merged.code !== 0) {
     const files = git(root, 'diff', '--name-only', '--diff-filter=U').out.split('\n').filter(Boolean)
     git(root, 'reset', '-q', '--hard', 'HEAD')
-    return { code: 1, out: `conflict merging ${rec.branch}: ${files.join(', ') || merged.out}` }
+    return { code: 1, out: `conflict merging ${branch}: ${files.join(', ') || merged.out}` }
   }
   git(root, 'reset', '-q', '--', '.claude')
   if (git(root, 'diff', '--cached', '--quiet').code === 0) {
     git(root, 'reset', '-q', '--hard', 'HEAD')
-    return { code: 1, out: `nothing to merge from ${rec.branch}` }
+    return { code: 1, out: `nothing to merge from ${branch}` }
   }
   const commit = git(root, 'commit', '-q', '-m', subject(rec.task, rec.worktree, name))
   if (commit.code !== 0) return { code: 1, out: `commit failed: ${commit.out}` }

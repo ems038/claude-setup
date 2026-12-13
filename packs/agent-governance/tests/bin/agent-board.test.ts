@@ -50,12 +50,23 @@ test('counts summarise working, blocked and done for the status line', () => {
   expect(counts(rows)).toBe('W2 B1 D1')
 })
 
-test('attention panes open for blocked or waiting agents, at most 3 and never twice', () => {
+test('attention panes are tagged @agent, open for blocked or waiting agents, at most 3, never twice, only with room', () => {
   const calls: string[][] = []
-  const tmux = (args: string[]) => { calls.push(args); return args[0] === 'list-panes' ? 'agent:code-reviewer-p1\nmanager\n' : '%9' }
-  const row = (name: string, state: string, waitingFor: string | null = null) => ({ name, state, waitingFor, status: 'running', sessionId: `${name}-id` }) as BoardRow & { sessionId: string }
-  attentionPanes([row('a1', 'blocked'), row('code-reviewer-p1', 'blocked'), row('a2', 'working', 'permission'), row('a3', 'done')], tmux)
+  const tmux = (height: string) => (args: string[]) => {
+    calls.push(args)
+    if (args[0] === 'list-panes') return 'code-reviewer-p1\n\n'
+    if (args[0] === 'display-message') return height
+    return '%9'
+  }
+  const row = (name: string, state: string, waitingFor: string | null = null) => ({ name, state, waitingFor, status: 'running', sessionId: `${name}0000-id` }) as BoardRow
+  const rows = [row('a1', 'blocked'), row('code-reviewer-p1', 'blocked'), row('a2', 'working', 'permission'), row('a3', 'done')]
+  attentionPanes(rows, tmux('60'))
+  expect(calls[0]).toEqual(['list-panes', '-a', '-F', '#{@agent}'])
   const splits = calls.filter((c) => c[0] === 'split-window')
   expect(splits).toHaveLength(2)
-  expect(splits[0].at(-1)).toBe('claude attach a1-id'.slice(0, 'claude attach '.length + 8))
+  expect(splits[0].at(-1)).toBe('claude attach a10000-i')
+  expect(calls).toContainEqual(['set-option', '-p', '-t', '%9', '@agent', 'a1'])
+  calls.length = 0
+  attentionPanes(rows, tmux('30'))
+  expect(calls.filter((c) => c[0] === 'split-window')).toHaveLength(0)
 })

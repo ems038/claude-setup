@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { applyOtlp, forward, spState, startMeter, sumTokens } from '../../bin/lib/meter.ts'
+import { applyOtlp, forward, readMeter, spState, startMeter, sumTokens } from '../../bin/lib/meter.ts'
 
 const attr = (key: string, v: string) => ({ key, value: { stringValue: v } })
 const point = (session: string, type: string, value: number) => ({ attributes: [attr('session.id', session), attr('type', type)], asDouble: value })
@@ -72,4 +72,16 @@ test('forwarding to an unreachable target never throws', async () => {
   const ok = await forward('http://127.0.0.1:1/ingest', 'tok', { agents: [], meters: {} })
   expect(ok).toBe(false)
   expect(existsSync('/nonexistent')).toBe(false)
+})
+
+test('bad values are ignored: NaN, negative, cumulative going backwards; a corrupt file reads as missing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meter-'))
+  applyOtlp(otlp(2, [point('s1', 'input', 500)]), dir)
+  applyOtlp(otlp(2, [point('s1', 'input', 100)]), dir)
+  applyOtlp(otlp(1, [point('s1', 'output', -50), { attributes: [attr('session.id', 's1'), attr('type', 'output')], asInt: 'abc' }]), dir)
+  expect(JSON.parse(readFileSync(join(dir, 's1.json'), 'utf8')).tokens).toBe(500)
+  applyOtlp(otlp(1, [point('agents', 'input', 1)]), dir)
+  expect(existsSync(join(dir, 'agents.json'))).toBe(false)
+  writeFileSync(join(dir, 's2.json'), '{corrupt')
+  expect(readMeter(dir, 's2')).toBeNull()
 })

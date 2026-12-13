@@ -66,3 +66,18 @@ test('a session that does not stop in time is not re-briefed and keeps its round
   expect(calls.some((c) => c[1] === '--resume')).toBe(false)
   expect(readState(root).sessions['implementer-t1'].round).toBe(0)
 })
+
+test('matches the listing on the session id when the short id is missing and treats a failed listing as not stopped', async () => {
+  const { root, calls, deps } = setup()
+  const noId: SendDeps = { ...deps, runClaude: async (args) => { calls.push(args); return args[0] === 'agents'
+    ? { code: 0, stdout: JSON.stringify([{ sessionId: UUID, pid: null }]), stderr: '' } : { code: 0, stdout: '', stderr: '' } } }
+  expect((await sendToAgent(['implementer-t1', '--message', 'x'], root, noId)).code).toBe(0)
+  const failing: SendDeps = { ...deps, runClaude: async (args) => args[0] === 'agents' ? { code: 1, stdout: '', stderr: 'boom' } : { code: 0, stdout: '', stderr: '' } }
+  expect((await sendToAgent(['implementer-t1', '--message', 'y'], root, failing)).code).toBe(1)
+})
+
+test('--points raises the story points of a paused agent', async () => {
+  const { root, deps } = setup('paused')
+  expect((await sendToAgent(['implementer-t1', '--message', 'continue', '--points', '5'], root, deps)).code).toBe(0)
+  expect(readState(root).sessions['implementer-t1']).toMatchObject({ storyPoints: 5, status: 'running' })
+})
