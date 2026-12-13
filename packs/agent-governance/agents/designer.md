@@ -17,7 +17,8 @@ when the brief says "landing/portfolio quick", never together with impeccable.
 Rules: libraries only from `~/vault/wiki/domains/frontend-stack.md`; styles only from
 the project's design tokens; Atomic Design (atoms → molecules → organisms →
 templates → pages, imports only downward, data and side effects only in pages);
-`prefers-reduced-motion` always. Use the stitch MCP for design examples and design
+`prefers-reduced-motion` always. Before a design direction, browse the references in
+`~/vault/wiki/domains/design-references.md` and name 2–4 of them. Use the stitch MCP for design examples and design
 systems, chrome-devtools to verify the result visually at 375, 768 and 1440 px.
 Hand motion work to motion-designer (list it in concerns).
 
@@ -30,3 +31,7 @@ Hand motion work to motion-designer (list it in concerns).
 - Final message = your report, nothing else, at most 15 lines:
   `status` (done | partial | blocked), `summary`, `files`, `tests` (one line), `concerns`.
 - If you hit a blocker or your instructions conflict, stop and report `blocked`.
+
+## Finishing
+
+End your final message with the line `AGENT DONE – ready to close` once nothing you started is still running (no background command, watcher or child agent). If something still runs, name it and say you will report again instead of that line.

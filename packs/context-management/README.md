@@ -9,8 +9,9 @@ Claude Code doesn't remember between sessions. This setup solves that with three
 │    autoresearch, wiki-query. See obsidian.md        │
 ├─────────────────────────────────────────────────────┤
 │ 2. PROJECT VAULTS  <repo>/vault/                    │
-│    architecture, decisions, gaps — versioned        │
-│    right in the project repo                        │
+│    one canonical layout: raw/ wiki/ output/ +       │
+│    _index.md, log.md — versioned in the repo.       │
+│    See repo-vault.md                                │
 ├─────────────────────────────────────────────────────┤
 │ 3. GRAPHIFY  <repo>/graphify-out/                   │
 │    knowledge graph from code/docs — communities,    │
@@ -33,8 +34,10 @@ Claude Code doesn't remember between sessions. This setup solves that with three
    scaffolds the structure from a one-sentence description
 3. Optionally the MCP `obsidian-vault` (direct read/write) — point its args
    path at your vault
-4. In projects: `mkdir vault` at the repo root, commit it — Claude saves
-   decisions into it via `/save`
+4. In projects: run `/new-project` (or just `vault-scaffold <repo>`, symlinked
+   from `scripts/vault-scaffold` to `~/.local/bin/`) — it creates the canonical
+   repo vault from `templates/repo-vault/` (spec: `repo-vault.md`); never create
+   it by hand. Commit it with the code
 
 ## Daily workflow
 

@@ -1,8 +1,33 @@
+---
+description: Selectively check out the given paths from origin/master into the current branch (never root config), summarize the changes and commit. Use for /pull <paths>.
+argument-hint: <path> [path...]
+---
+
 # Selective Pull from origin/master
 
-Selectively pull specific directories from `origin/master` into the current branch, summarize changes, and commit.
+## About
 
+Selectively pull specific directories from `origin/master` into the current
+branch, summarize changes, and commit.
 **Arguments:** `$ARGUMENTS` - Space-separated list of paths to pull (e.g., `src/`, `public/`, `src/components/`)
+
+## Index
+
+| Section | What it covers |
+|---|---|
+| Safety Rules | paths that are never pulled; how to report config changes on master |
+| Execution Steps | 1 fetch → 2 validate paths → 3 config-change warning → 4 checkout → 5 summary → 6 commit → 7 final status |
+| Example Usage | invocation examples |
+| Output Format | expected CLI output |
+| Edge Cases | no changes, checkout conflicts, invalid path, empty arguments |
+
+## Key rules (standing — apply for the whole task)
+
+- Never pull root config (`*.config.*`, `.env*`, `tsconfig.json`,
+  `package*.json`), hidden dirs, build output, `.claude/`, Docker files, or any
+  file in the repository root.
+- Config changes on master → list them and warn; never pull them.
+- Invalid path → warn and skip; empty arguments → usage help; no changes → no commit.
 
 ---
 

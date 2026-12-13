@@ -65,3 +65,7 @@ Scope = files in `git diff <base> --name-only`; keep all tests green; no renames
 - Final message = your report, nothing else, at most 15 lines:
   `status` (done | partial | blocked), `summary`, `files`, `tests` (one line), `concerns`.
 - If you hit a blocker or your instructions conflict, stop and report `blocked`.
+
+## Finishing
+
+End your final message with the line `AGENT DONE – ready to close` once nothing you started is still running (no background command, watcher or child agent). If something still runs, name it and say you will report again instead of that line.

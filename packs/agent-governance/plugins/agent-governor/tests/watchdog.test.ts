@@ -42,11 +42,11 @@ describe('watchdog', () => {
     l.register('a1', 'implementer', 'T17', 'opus', ROSTER.implementer)
     return l
   }
-  test('points: pauses when the task spends its story points (shared by all agents of the task)', () => {
+  test('points: loose guard, pauses only past 1.6x the task points (shared by all agents of the task)', () => {
     const l = fresh()
-    l.recordStep('a1', u(700_000), '')
+    l.recordStep('a1', u(760_000), '') // over 100 % of 3 SP: shown in the pane, no pause
     expect(evaluateStep(l.ensure('a1'), l.taskTokens('T17'), 3 * SP_TOKENS)).toBe(null)
-    l.recordStep('a1', u(60_000), '')
+    l.recordStep('a1', u(440_000), '') // 1.2M = 1.6 x 750k
     expect(evaluateStep(l.ensure('a1'), l.taskTokens('T17'), 3 * SP_TOKENS)?.kind).toBe('points')
   })
   test('no pause on turns or context alone', () => {
@@ -57,14 +57,26 @@ describe('watchdog', () => {
   })
   test('fires each kind once', () => {
     const l = fresh()
-    l.recordStep('a1', u(800_000), '')
+    l.recordStep('a1', u(1_300_000), '')
     expect(evaluateStep(l.ensure('a1'), l.taskTokens('T17'), 3 * SP_TOKENS)?.kind).toBe('points')
     expect(evaluateStep(l.ensure('a1'), l.taskTokens('T17'), 3 * SP_TOKENS)).toBe(null)
   })
-  test('stall after 8 turns without writes', () => {
+  test('an agent the harness no longer lists and that has been silent is ended; a listed, fresh or paused one is not', () => {
+    let now = 1_000
+    const l = new Ledger(() => now)
+    for (const id of ['gone', 'listed', 'fresh', 'paused']) l.register(id, 'web-fetch', '-', 'haiku', undefined)
+    l.ensure('paused').state = 'paused'
+    now += 200_000
+    l.recordStep('fresh', u(1), '')
+    l.sweep(new Set(['listed']), 120_000)
+    expect(l.list().map((a) => [a.id, a.state])).toEqual([['gone', 'done'], ['listed', 'running'], ['fresh', 'running'], ['paused', 'paused']])
+    // It ended when it was last heard from, not when the board noticed: its clock stops there.
+    expect(l.ensure('gone').endedAt).toBe(1_000)
+  })
+  test('never pauses for turns: many turns without a file write are not an incident', () => {
     const l = fresh()
-    for (let i = 0; i < 9; i++) l.recordStep('a1', u(10), '')
-    expect(evaluateStep(l.ensure('a1'), 1, 3 * SP_TOKENS)?.kind).toBe('stall')
+    for (let i = 0; i < 40; i++) l.recordStep('a1', u(10), '')
+    expect(evaluateStep(l.ensure('a1'), 1, 3 * SP_TOKENS)).toBe(null)
   })
   test('loop: same command 4x', () => {
     const l = fresh()

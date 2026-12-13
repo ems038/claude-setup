@@ -62,7 +62,7 @@ for (const n of h.tasks) {
   const brief = args.briefs[String(n)]
   if (!brief) throw new Error(`No brief for task ${n}`)
   const allowed = (h.allowed_paths[String(n)] || []).join(', ')
-  const ctx = `Phase ${h.phase} (${h.name}), task ${id}.\nAllowed paths: ${allowed}\nBase commit: ${args.base}\nVerify command: ${h.verify_cmd}\n\n`
+  const ctx = `Phase ${h.phase} (${h.name}), task ${id}.\nAllowed paths: ${allowed}\nBase commit: ${args.base}\nVerify command: ${h.verify_cmd}\nYou have at most 3 rounds with the manager: finish the whole job in this one and ask only when the brief leaves a decision open that the repo cannot settle.\n\n`
 
   const impl = await run('implementer', id, `${ctx}${brief}`, REPORT)
   if (!impl || impl.status !== 'done') {

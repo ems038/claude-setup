@@ -10,12 +10,15 @@ if [ -f "$HOME/vault/wiki/hot.md" ]; then
 $(head -c 4000 "$HOME/vault/wiki/hot.md")
 "
 fi
-if [ -f "$cwd/vault/index.md" ]; then
+# Canonical repo vault master index is vault/_index.md; vault/index.md is the legacy name.
+for idx in "$cwd/vault/_index.md" "$cwd/vault/index.md"; do
+  [ -f "$idx" ] || continue
   out="${out}
-### repo vault index — $cwd/vault/index.md
-$(head -c 4000 "$cwd/vault/index.md")
+### repo vault index — $idx
+$(head -c 4000 "$idx")
 "
-fi
+  break
+done
 if [ -f "$HOME/.claude/context-snapshots/latest.md" ]; then
   out="${out}
 ### last pre-compact snapshot

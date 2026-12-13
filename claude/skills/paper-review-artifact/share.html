@@ -1,0 +1,118 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600&display=swap">
+<style>/*KIT*/</style>
+<style>
+/* Layout: a read-only copy of the article. The comments table comes first, then the whole text typeset in one
+   paper column with every substantive change marked in place. No controls. Kit tokens only. */
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.paper { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px clamp(14px, 4vw, 56px) 48px; display: grid; gap: 4px; }
+.blk { padding: 4px 10px; margin-inline: -10px; border-left: 3px solid transparent; border-radius: var(--radius-sm); scroll-margin-top: 16px; }
+.blk .txt { font-size: 15.5px; line-height: 1.7; max-width: 74ch; overflow-wrap: anywhere; }
+.blk.h1 .txt { font-size: 21px; font-weight: 700; margin-top: 22px; } .blk.h2 .txt { font-size: 17.5px; font-weight: 600; margin-top: 12px; } .blk.h3 .txt { font-size: 15.5px; font-weight: 600; margin-top: 6px; }
+.blk.abstract .txt { font-size: 14.5px; }
+.blk.chgd { background: var(--surface-2); margin-block: 6px; padding-block: 8px; border-left-color: var(--warn); }
+.blk.chgd.s-added { border-left-color: var(--ok); } .blk.chgd.s-moved { border-left-color: var(--info); } .blk.chgd.s-removed { border-left-color: var(--bad); }
+.hd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.hd .ln { font: 11px var(--font-mono); color: var(--muted); }
+.gone { color: var(--muted); font-size: 13.5px; text-decoration: line-through; text-decoration-color: var(--bad); }
+ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; border-radius: 3px; padding: 0 1px; }
+del { background: var(--bad-soft); color: var(--bad); border-radius: 3px; padding: 0 1px; }
+.cite { color: var(--info); } .cite::before { content: "("; } .cite::after { content: ")"; } .cite.t::before, .cite.t::after { content: ""; }
+.eq { overflow-x: auto; padding: 6px 0; font: 13px var(--font-mono); }
+.fl { margin: 8px 0; display: grid; gap: 8px; } .fl figcaption { font-size: 13.5px; color: var(--muted); } .fl img { max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.fl .tbl-wrap { overflow-x: auto; } .fl table { font-size: 13px; }
+td.q { font-size: 13px; } td.u a { font: 600 13px var(--font-mono); text-decoration: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="h1"></h1>
+    <div class="env" id="env"></div>
+  </header>
+
+  <section>
+    <h2>Souhrn</h2>
+    <div class="tallies" id="tallies"></div>
+    <div class="legend"><span><ins>přidaný text</ins></span><span><del>odstraněný text</del></span><span>podbarvený odstavec = věcná změna, se štítkem komentáře, který ji vyvolal</span><span>změny citací a úpravy jednoho či dvou slov nejsou vyznačené</span><span>modrý okraj = stávající text přesunutý na jiné místo</span></div>
+  </section>
+
+  <section>
+    <h2>Komentáře spoluautora a co se změnilo</h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Č.</th><th>Komentář</th><th>Co jsme udělali</th><th>Změn</th></tr></thead>
+      <tbody id="units"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Článek po úpravách</h2>
+    <p class="muted" id="minor"></p>
+    <article class="paper" id="doc"></article>
+  </section>
+</div>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>window.MathJax = { tex: { inlineMath: [['$', '$']], tags: 'none' }, svg: { fontCache: 'global' }, startup: { typeset: false } };</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg-full.min.js" integrity="sha384-JtMul8ihXo9JAiFAXWE5nLGpycvMAV3P9jbtUNS50a4/Z7SUU5W6ewa9IBVQO9vF" crossorigin="anonymous"></script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  var LABEL = { changed: 'ZMĚNĚNO', added: 'NOVÉ', moved: 'PŘESUNUTO A UPRAVENO', removed: 'ODSTRANĚNO' };
+  var PILL = { changed: 'sev-minor', added: 'sev-ok', moved: 'sev-info', removed: 'v-reject' };
+  var plainLen = function (h) { return (h || '').replace(/<[^>]*>/g, '').length; };
+  var isMinor = function (b) { return (b.s === 'changed' || (b.s === 'moved' && !b.same)) && b.sw === 0; };
+  var real = D.blocks.filter(function (b) { return (b.s === 'changed' && !isMinor(b)) || b.s === 'added' || b.s === 'removed' || (b.s === 'moved' && !b.same && !isMinor(b)); });
+  var moved = D.blocks.filter(function (b) { return b.s === 'moved' && (b.same || isMinor(b)); });
+  var minor = D.blocks.filter(isMinor);
+
+  $('eyebrow').textContent = D.eyebrow; $('h1').textContent = D.title;
+  D.facts.forEach(function (f) { var s = el('span', null, f[0] + ' '); s.appendChild(el('b', null, f[1])); $('env').appendChild(s); });
+  var c = {}; real.forEach(function (b) { c[b.s] = (c[b.s] || 0) + 1; });
+  [[Object.keys(D.comments).length, 'komentářů zapracováno', 'ok'], [c.changed || 0, 'upravených odstavců', 'warn'], [c.added || 0, 'nových odstavců, tabulek a obrázků', 'ok'], [(c.moved || 0) + moved.length, 'přesunů', 'info'], [c.removed || 0, 'odstraněných', 'bad']].forEach(function (x) {
+    var d = el('div', 'tile ' + x[2]); d.appendChild(el('span', 'n', String(x[0]))); d.appendChild(el('span', 'l', x[1])); $('tallies').appendChild(d);
+  });
+
+  var first = {}, count = {};
+  real.forEach(function (b) { (b.u || []).forEach(function (u) { count[u] = (count[u] || 0) + 1; if (first[u] == null) first[u] = b.i; }); });
+  moved.forEach(function (b) { (b.u || []).forEach(function (u) { count[u] = (count[u] || 0) + 1; }); });
+  Object.keys(D.comments).forEach(function (u) {
+    var tr = el('tr'), a = el('a', null, u); if (first[u] != null) a.href = '#c' + first[u];
+    var t1 = el('td', 'k u'); t1.appendChild(first[u] != null ? a : el('span', null, u));
+    tr.appendChild(t1); tr.appendChild(el('td', 'q', D.comments[u])); tr.appendChild(el('td', null, D.done[u] || '')); tr.appendChild(el('td', 'k', String(count[u] || 0)));
+    $('units').appendChild(tr);
+  });
+
+  var doc = $('doc');
+  D.blocks.forEach(function (b) {
+    if (b.s === 'movedfrom') return;
+    var isReal = real.indexOf(b) >= 0, isMoved = moved.indexOf(b) >= 0;
+    var row = el('div', 'blk ' + b.k + (isReal || isMoved ? ' chgd s-' + b.s : '')); row.id = 'c' + b.i;
+    if (isReal || isMoved) {
+      var hd = el('div', 'hd');
+      hd.appendChild(el('span', 'pill ' + PILL[b.s], isMoved ? 'PŘESUNUTO' : LABEL[b.s]));
+      (b.u || []).forEach(function (u) { hd.appendChild(el('span', 'pill v-review', u)); });
+      if (!(b.u || []).length && b.s !== 'removed') hd.appendChild(el('span', 'pill neutral', 'úprava autorů'));
+      if (b.s === 'moved') hd.appendChild(el('span', 'ln', 'stávající text, přesunutý z ř. ' + b.from + (isMoved ? ', beze změny' : ', s úpravou')));
+      if (b.s === 'removed') hd.appendChild(el('span', 'ln', 'původní znění, v nové verzi není'));
+      row.appendChild(hd);
+    }
+    var txt = el('div', 'txt'), h;
+    if (b.s === 'removed') h = '<span class="gone">' + b.before + '</span>';
+    else if (b.s === 'added') h = '<ins>' + b.after + '</ins>';
+    else if (isReal && b.sdiff) h = b.sdiff;
+    else h = b.after;
+    if (b.no && b.s !== 'removed') h = b.no + '  ' + h;
+    txt.innerHTML = h; row.appendChild(txt); doc.appendChild(row);
+  });
+  $('minor').textContent = 'Celý text nové verze. Vyznačené jsou jen věcné změny. Změny citací a úpravy jednoho či dvou slov (pravopis, rozepsaná zkratka, výměna výrazu) vyznačené nejsou.';
+  if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([doc]).catch(function () {});
+})();
+</script>
+<script>/*ANNOTATE*/</script>

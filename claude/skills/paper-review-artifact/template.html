@@ -1,0 +1,402 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600&display=swap">
+<style>/*KIT*/</style>
+<style>
+/* Layout: the whole article typeset in one paper column; every change is marked in place and carries its own
+   accept / revert row (like a hunk). A sticky bar steps through the changes. Kit tokens only. */
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); gap: 16px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; background: var(--bg); padding-block: 8px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; border-bottom: 1px solid var(--line); }
+.bar .sp { flex: 1 1 auto; }
+.btn { font: 500 13px var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--muted); } .btn.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.sm { font-size: 12px; padding: 3px 10px; } .btn:disabled { opacity: .5; cursor: default; }
+.bar select { font: 13px var(--font-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 5px 8px; }
+.cnt { font: 500 13px var(--font-mono); color: var(--muted); min-width: 9ch; text-align: center; }
+.paper { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px clamp(14px, 4vw, 56px) 48px; display: grid; gap: 4px; }
+.blk { position: relative; padding: 4px 10px; margin-inline: -10px; border-left: 3px solid transparent; border-radius: var(--radius-sm); scroll-margin-top: 120px; }
+.blk .txt { font-size: 15.5px; line-height: 1.7; max-width: 74ch; overflow-wrap: anywhere; text-align: left; }
+.blk.h1 .txt { font-size: 21px; font-weight: 700; margin-top: 22px; } .blk.h2 .txt { font-size: 17.5px; font-weight: 600; margin-top: 12px; } .blk.h3 .txt { font-size: 15.5px; font-weight: 600; margin-top: 6px; }
+.blk.abstract .txt { font-size: 14.5px; }
+.blk.chgd { border-left-color: var(--warn); background: var(--surface-2); margin-block: 6px; padding-block: 8px; }
+.blk.chgd.s-added { border-left-color: var(--ok); } .blk.chgd.s-moved { border-left-color: var(--info); } .blk.chgd.s-removed { border-left-color: var(--bad); }
+.blk.d-accept { background: transparent; border-left-color: var(--ok); } .blk.d-revert { background: transparent; border-left-color: var(--line); }
+.blk.cur { outline: 2px solid var(--accent); outline-offset: 2px; }
+.blk.dim { opacity: .35; }
+.gone { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--bad); }
+.movednote { font-size: 12.5px; color: var(--muted); }
+ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; border-radius: 3px; padding: 0 1px; }
+del { background: var(--bad-soft); color: var(--bad); border-radius: 3px; padding: 0 1px; }
+.cite { color: var(--info); } .cite::before { content: "("; } .cite::after { content: ")"; } .cite.t::before, .cite.t::after { content: ""; }
+.chg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 12px; }
+.chg .ln, .mini .ln { font: 11px var(--font-mono); color: var(--muted); }
+.mini { display: flex; gap: 6px; align-items: center; margin-top: 4px; opacity: 0; transition: opacity .12s; }
+.blk:hover .mini, .blk:focus-within .mini, .blk.open .mini { opacity: 1; }
+@media (hover: none) { .mini { opacity: 1; } }
+.eq { overflow-x: auto; padding: 6px 0; font: 13px var(--font-mono); }
+.fl { margin: 8px 0; display: grid; gap: 8px; } .fl figcaption { font-size: 13.5px; color: var(--muted); } .fl img { max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.fl .tbl-wrap { overflow-x: auto; } .fl table { font-size: 13px; }
+.box { margin-top: 8px; display: grid; gap: 6px; }
+.box textarea, .msg textarea { width: 100%; min-height: 120px; font: 13px/1.5 var(--font-mono); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px; resize: vertical; }
+.box.note textarea, .msg textarea { font-family: var(--font-ui); min-height: 70px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fnd { margin-top: 8px; display: grid; gap: 6px; max-width: 74ch; }
+.fnd .prop { font: 13px/1.55 var(--font-mono); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fnd .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.msg { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; }
+#selbtn { position: absolute; z-index: 8; }
+#toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 9; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 7px 14px; font-size: 13px; }
+.fq { font-size: 13.5px; border-left: 3px solid var(--accent); padding: 4px 10px; background: var(--accent-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; overflow-wrap: anywhere; }
+::highlight(fq) { background-color: rgba(52, 81, 201, .16); }
+::highlight(fqs) { background-color: rgba(240, 180, 76, .55); }
+::highlight(fdel) { text-decoration: line-through; color: var(--bad); }
+ins.sug { cursor: pointer; }
+ins.sug.blockish { display: block; margin-top: 8px; padding: 6px 8px; }
+.fnd .cmt { border-left: 3px solid var(--line); padding: 4px 10px; color: var(--muted); font-size: 13.5px; }
+.fnd .opts { display: grid; gap: 6px; }
+.fnd .opt { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.fnd .opt .d { color: var(--muted); font-size: 13px; flex: 1 1 240px; min-width: 0; }
+.fnd h4 { margin: 0; font-size: 14.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="h1"></h1>
+    <div class="env" id="env"></div>
+  </header>
+
+  <section>
+    <div class="tallies" id="tallies"></div>
+    <p class="note" id="dbnote" hidden>Rozhodnutí se v tomto zobrazení neukládají. Otevři stránku přihlášený jako vlastník.</p>
+    <div class="legend"><span><ins>nový text</ins></span><span><del>odstraněný text</del></span><span>klávesy: <b>J</b> další změna, <b>K</b> předchozí, <b>A</b> přijmout, <b>R</b> vrátit</span><span>označ text a klikni „Komentář k výběru“</span><span>modře podbarvená věta = věta, které se týká připomínka pod odstavcem</span></div>
+    <div class="msg" id="msg" hidden>
+      <span class="lbl">Zpráva pro Claude</span>
+      <textarea id="msg-text" placeholder="Co má Claude udělat nebo vysvětlit"></textarea>
+      <div class="row"><button class="btn pri" id="msg-send" type="button">Odeslat</button><button class="btn" id="msg-close" type="button">Zavřít</button><span class="muted" id="msg-state"></span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="bar">
+      <button class="btn" id="prev" type="button">◀ Předchozí</button>
+      <span class="cnt" id="cnt"></span>
+      <button class="btn pri" id="next" type="button">Další ▶</button>
+      <select id="unit" aria-label="Komentář spoluautora"></select>
+      <select id="only" aria-label="Které změny"><option value="all">všechny změny</option><option value="open">jen nerozhodnuté</option><option value="find">jen s připomínkou</option></select>
+      <select id="view" aria-label="Zobrazení"><option value="review">změny v textu</option><option value="after">nové znění</option><option value="before">původní znění</option></select>
+      <span class="sp"></span>
+      <button class="btn sm" id="bulk" type="button" hidden>Přijmout zbylé změny tohoto komentáře</button>
+      <button class="btn" id="talk" type="button">Napsat Claudovi</button>
+    </div>
+    <p class="note" id="quote" hidden></p>
+    <article class="paper" id="doc"></article>
+  </section>
+</div>
+<button class="btn pri sm" id="selbtn" type="button" hidden>Komentář k výběru</button>
+<div id="toast" hidden></div>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>window.MathJax = { tex: { inlineMath: [['$', '$']], tags: 'none' }, svg: { fontCache: 'global' }, startup: { typeset: false } };</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg-full.min.js" integrity="sha384-JtMul8ihXo9JAiFAXWE5nLGpycvMAV3P9jbtUNS50a4/Z7SUU5W6ewa9IBVQO9vF" crossorigin="anonymous"></script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var st = { unit: 'vše', only: 'all', view: 'review', cur: -1 };
+  try { var s0 = JSON.parse(sessionStorage.getItem('prv2') || 'null'); if (s0) st = Object.assign(st, s0); } catch (e) {}
+  var dec = {}, edits = {}, fdec = {}, db = null, comments = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  var btn = function (text, cls, fn) { var b = el('button', 'btn sm ' + (cls || ''), text); b.type = 'button'; b.onclick = fn; return b; };
+  var keep = function () { try { sessionStorage.setItem('prv2', JSON.stringify(st)); sessionStorage.setItem('prv2-y', String(window.scrollY)); } catch (e) {} };
+  var toast = function (t) { var x = $('toast'); x.textContent = t; x.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { x.hidden = true; }, 2600); };
+  var LABEL = { changed: 'ZMĚNĚNO', added: 'NOVÉ', moved: 'PŘESUNUTO', removed: 'ODSTRANĚNO' };
+  var PILL = { changed: 'sev-minor', added: 'sev-ok', moved: 'sev-info', removed: 'v-reject' };
+  var isChange = function (b) { return b.s === 'changed' || b.s === 'added' || b.s === 'moved' || b.s === 'removed'; };
+  var cid = function (b) { return b.id; };
+  var byBlock = {};
+  D.findings.forEach(function (f) { if (f.block != null) (byBlock[f.block] = byBlock[f.block] || []).push(f); });
+  var changes = D.blocks.filter(isChange);
+  var stops = D.blocks.filter(function (b) { return isChange(b) || byBlock[b.i]; });
+  var PLAN = !changes.length;
+
+  $('eyebrow').textContent = D.eyebrow; $('h1').textContent = D.title;
+  D.facts.forEach(function (f) { var s = el('span', null, f[0] + ' '); s.appendChild(el('b', null, f[1])); $('env').appendChild(s); });
+  ['vše'].concat(Object.keys(D.comments)).forEach(function (u) { var o = el('option', null, u === 'vše' ? 'všechny komentáře' : u); o.value = u; $('unit').appendChild(o); });
+  $('unit').value = st.unit; $('only').value = st.only; $('view').value = st.view;
+
+  function typeset(node) { var p = window.MathJax && MathJax.typesetPromise ? MathJax.typesetPromise([node]).catch(function () {}) : Promise.resolve(); p.then(marks); }
+  function rangeOf(f) {
+    var host = $('b' + f.block); host = host && host.querySelector('.txt'); if (!host || !f.quote) return null;
+    var parts = f.quote.split(/⟦[^⟧]*⟧|⟪[^⟫]*⟫|\$[^$]*\$/).map(function (x) { return x.trim(); }).sort(function (a, b) { return b.length - a.length; });
+    var key = (parts[0] || '').slice(0, 40); if (key.length < 8) return null;
+    var nodes = [], text = '', w = document.createTreeWalker(host, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) { if (n.parentElement.closest('del, mjx-container, ins.sug')) continue; nodes.push([n, text.length]); text += n.nodeValue; }
+    var idx = text.indexOf(key); if (idx < 0) return null;
+    var a = text.lastIndexOf('. ', idx); a = a < 0 ? 0 : a + 2;
+    var b = text.indexOf('. ', idx + key.length); b = b < 0 ? text.length : b + 1;
+    var at = function (pos) { for (var i = nodes.length - 1; i >= 0; i--) if (nodes[i][1] <= pos) return [nodes[i][0], Math.min(pos - nodes[i][1], nodes[i][0].nodeValue.length)]; return [nodes[0][0], 0]; };
+    var r = document.createRange(), s1 = at(a), e1 = at(b); r.setStart(s1[0], s1[1]); r.setEnd(e1[0], e1[1]); return r;
+  }
+  function suggest() {
+    var dels = [];
+    D.findings.forEach(function (f) {
+      if (!f.inline || !f.proposal || f.block == null) return;
+      var fd0 = fdec[f.id] || {}, d = fd0.decision, first = f.options && f.options[0] ? f.options[0][0] : 'accept'; if (d && d !== first && d !== 'accept' && d !== 'custom') return;
+      var text = d === 'custom' && fd0.text ? fd0.text : f.proposal;
+      var host = $('b' + f.block); host = host && host.querySelector('.txt'); if (!host) return;
+      var sent = f.inline === 'replace' || f.inline === 'before', r = sent ? rangeOf(f) : null; if (sent && !r) return;
+      var ins = host.querySelector('ins.sug[data-f="' + f.id + '"]');
+      if (!ins) {
+        ins = el('ins', 'sug', f.inline === 'before' ? text + ' ' : ' ' + text); ins.dataset.f = String(f.id); ins.title = 'Návrh k ' + (f.label || 'připomínce ' + f.id) + ' (zatím není v rukopisu)';
+        ins.onclick = function () { var x = $('f-' + f.id); if (x) x.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+        if (sent) { var c = r.cloneRange(); c.collapse(f.inline === 'before'); c.insertNode(ins); } else { ins.classList.add('blockish'); host.appendChild(ins); }
+      }
+      if (f.inline === 'replace') { r = rangeOf(f); if (r) { if (r.comparePoint(ins, 0) <= 0) r.setEndBefore(ins); dels.push(r); } }
+      if (f.inline === 'block') { r = document.createRange(); r.selectNodeContents(host); r.setEndBefore(ins); dels.push(r); }
+    });
+    if (window.CSS && CSS.highlights && window.Highlight) CSS.highlights.set('fdel', new Highlight(...dels));
+  }
+  function marks() {
+    suggest();
+    if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+    var rs = D.findings.map(rangeOf).filter(Boolean); CSS.highlights.set('fq', new Highlight(...rs));
+  }
+  function strong(f) {
+    if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+    var r = f ? rangeOf(f) : null; if (r) CSS.highlights.set('fqs', new Highlight(r)); else CSS.highlights.delete('fqs');
+  }
+  function save(coll, id, data) {
+    if (!db) return Promise.resolve(false);
+    data.updatedAt = new Date().toISOString();
+    return db.doc(coll + '/' + id).set(data).then(function () { return true; }, function () { toast('Uložení se nepodařilo'); return false; });
+  }
+  function matches(b) {
+    var fs = byBlock[b.i] || [], ch = isChange(b);
+    if (!ch && !fs.length) return false;
+    if (st.unit !== 'vše' && (b.u || []).indexOf(st.unit) < 0 && !fs.some(function (f) { return f.unit === st.unit; })) return false;
+    if (st.only === 'open' && !(ch && !dec[cid(b)]) && !fs.some(function (f) { return !f.noaction && !(fdec[f.id] || {}).decision; })) return false;
+    if (st.only === 'find' && !fs.length) return false;
+    return true;
+  }
+  function decide(b, d) {
+    var id = cid(b);
+    if (dec[id] && dec[id].decision === d) { delete dec[id]; if (db) db.doc('changes/' + id).delete().catch(function () {}); }
+    else { dec[id] = { decision: d }; save('changes', id, { decision: d, line: b.line, status: b.s, units: b.u || [], snippet: b.src.replace(/\s+/g, ' ').slice(0, 140) }); }
+    refresh(b.i); summary();
+  }
+
+  function bodyHtml(b) {
+    var d = (dec[cid(b)] || {}).decision, v = st.view;
+    if (b.s === 'movedfrom') return '<span class="movednote">↳ odsud je text přesunut na jiné místo článku (není smazaný)</span>';
+    if (!isChange(b)) return b.after;
+    if (v === 'after') return b.s === 'removed' ? '' : b.after;
+    if (v === 'before') return b.s === 'added' ? '' : (b.before || b.after);
+    if (d === 'accept') return b.s === 'removed' ? '<span class="gone">' + b.before + '</span>' : b.after;
+    if (d === 'revert') return b.s === 'added' ? '<span class="gone">' + b.after + '</span>' : b.s === 'moved' ? '<span class="gone">' + b.after + '</span><div class="movednote">vráceno: text zůstane na původním místě (ř. ' + b.from + ')</div>' : (b.before || '');
+    if (b.s === 'added') return '<ins>' + b.after + '</ins>';
+    if (b.s === 'removed') return '<del>' + b.before + '</del>';
+    if (b.s === 'changed' && !b.diff) return '<div><span class="lbl">Původně</span>' + b.before + '</div><div><span class="lbl">Nově</span>' + b.after + '</div>';
+    return b.diff || b.after;
+  }
+
+  function findingBox(f) {
+    var d = fdec[f.id] || {};
+    var box = el('div', 'find ' + (f.stance === 'ne' ? 'warn' : 'ok') + ' fnd'); box.id = 'f-' + f.id;
+    var hd = el('div', 'row');
+    hd.appendChild(el('span', 'pill neutral', f.label || 'připomínka ' + f.id)); if (f.who) hd.appendChild(el('span', 'pill sev-info', f.who));
+    if (f.noaction) hd.appendChild(el('span', 'pill st-info', 'BEZ ÚPRAVY'));
+    else if (f.stance) hd.appendChild(el('span', 'pill ' + (f.stance === 'ano' ? 'v-approved' : f.stance === 'ne' ? 'v-reject' : 'v-input'), f.stance === 'ano' ? 'DOPORUČUJU' : f.stance === 'ne' ? 'NEDOPORUČUJU' : 'UPRAVIT'));
+    if (d.decision) hd.appendChild(el('span', 'pill ' + (d.decision === 'accept' ? 'st-done' : d.decision === 'reject' ? 'st-open' : 'st-alt'), d.decision === 'accept' ? 'PŘIJATO' : d.decision === 'reject' ? 'ZAMÍTNUTO' : d.decision === 'custom' ? 'VLASTNÍ ZNĚNÍ' : 'ROZHODNUTO: ' + d.decision));
+    else if (!f.noaction && f.options) hd.appendChild(el('span', 'pill v-input', 'ČEKÁ NA ROZHODNUTÍ'));
+    box.appendChild(hd);
+    if (f.title) box.appendChild(el('h4', null, f.title));
+    if (f.comment) { box.appendChild(el('span', 'lbl', 'Připomínka' + (f.author ? ' (' + f.author + ')' : ''))); box.appendChild(el('div', 'cmt', f.comment)); }
+    if (f.quote) { box.appendChild(el('span', 'lbl', 'Týká se této věty v odstavci výše')); box.appendChild(el('div', 'fq', f.quote.replace(/⟦([^⟧]*)⟧/g, '($1)').replace(/[⟪⟫]/g, ''))); }
+    box.appendChild(el('span', 'lbl', f.options || f.noaction ? 'Jak zapracovat' : 'Problém')); box.appendChild(el('p', null, f.problem));
+    box.onmouseenter = function () { strong(f); }; box.onmouseleave = function () { strong(null); };
+    if (f.need) { var nd = el('p', 'note'); nd.textContent = 'Potřebuji: ' + f.need; box.appendChild(nd); }
+    if (f.proposal) { box.appendChild(el('span', 'lbl', f.inline ? 'Navržené znění (zeleně zasazené v textu výše)' : 'Navržené znění')); box.appendChild(el('div', 'prop', f.proposal)); }
+    if (f.note) box.appendChild(el('p', 'muted', f.note));
+    var ta = el('textarea'); ta.id = 'ta-f' + f.id; ta.value = d.text || f.proposal || ''; ta.hidden = d.decision !== 'custom';
+    var row = el('div', 'row');
+    row.appendChild(btn('Ukázat větu v textu', '', function () { var r = rangeOf(f); strong(f); if (r) { var rc = r.getBoundingClientRect(); window.scrollTo({ top: window.scrollY + rc.top - 170, behavior: 'smooth' }); } else toast('Větu se nepodařilo v textu najít'); }));
+    if (f.noaction) { box.appendChild(row); return box; }
+    if (f.options) {
+      var opts = el('div', 'opts');
+      f.options.forEach(function (o) {
+        var line = el('div', 'opt'), ob = btn(o[0] + ' · ' + o[1], '', function () { var on = (fdec[f.id] || {}).decision === o[0]; fdec[f.id] = on ? {} : { decision: o[0] }; if (on) { if (db) db.doc('decisions/' + f.id).delete().catch(function () {}); } else save('decisions', String(f.id), { decision: o[0], finding: f.id }); refresh(f.block); summary(); });
+        ob.setAttribute('aria-pressed', String(d.decision === o[0])); line.appendChild(ob); if (o[2]) line.appendChild(el('span', 'd', o[2])); opts.appendChild(line);
+      });
+      box.appendChild(opts);
+    }
+    (f.options ? [] : [['accept', 'Přijmout návrh'], ['reject', 'Zamítnout']]).forEach(function (o) {
+      var b = btn(o[1], '', function () { fdec[f.id] = { decision: o[0] }; save('decisions', String(f.id), { decision: o[0], finding: f.id }); refresh(f.block); summary(); });
+      b.setAttribute('aria-pressed', String(d.decision === o[0])); row.appendChild(b);
+    });
+    var own = btn(d.decision === 'custom' ? 'Uložit vlastní znění' : 'Vlastní znění', '', function () {
+      if (ta.hidden) { ta.hidden = false; own.textContent = 'Uložit vlastní znění'; ta.focus(); return; }
+      fdec[f.id] = { decision: 'custom', text: ta.value }; save('decisions', String(f.id), { decision: 'custom', text: ta.value, finding: f.id }); refresh(f.block); summary();
+    });
+    own.setAttribute('aria-pressed', String(d.decision === 'custom')); row.appendChild(own);
+    box.appendChild(row); box.appendChild(ta);
+    return box;
+  }
+
+  function build(b) {
+    var d = (dec[cid(b)] || {}).decision, ch = isChange(b);
+    var row = el('div', 'blk ' + b.k + (ch ? ' chgd s-' + b.s : '') + (d ? ' d-' + d : '') + (st.cur === b.i ? ' cur' : '')); row.id = 'b' + b.i;
+    if (ch && (st.unit !== 'vše' || st.only !== 'all') && !matches(b) && !(d && st.only === 'open')) row.className += '';
+    if (ch) {
+      var hd = el('div', 'chg');
+      hd.appendChild(el('span', 'pill ' + PILL[b.s], LABEL[b.s]));
+      if (b.s === 'moved') hd.appendChild(el('span', 'ln', 'stávající text, přesunutý z ř. ' + b.from + (b.same ? ', beze změny' : ', s drobnou úpravou')));
+      if (b.s === 'added') hd.appendChild(el('span', 'ln', 'nový text'));
+      (b.u || []).forEach(function (u) { var p = el('span', 'pill v-review', u); p.title = D.comments[u] || ''; hd.appendChild(p); });
+      hd.appendChild(el('span', 'ln', 'ř. ' + b.line));
+      if (d) hd.appendChild(el('span', 'pill ' + (d === 'accept' ? 'st-done' : 'st-open'), d === 'accept' ? 'PŘIJATO' : 'VRÁCENO'));
+      hd.appendChild(btn(d === 'accept' ? 'Zrušit přijetí' : 'Přijmout', d === 'accept' ? '' : 'pri', function () { decide(b, 'accept'); }));
+      hd.appendChild(btn(d === 'revert' ? 'Zrušit vrácení' : 'Vrátit původní', '', function () { decide(b, 'revert'); }));
+      row.appendChild(hd);
+    }
+    var txt = el('div', 'txt');
+    var h = bodyHtml(b);
+    if (b.no && h && b.s !== 'movedfrom') h = b.no + '  ' + h;
+    txt.innerHTML = h || '<span class="muted">(v tomto znění zde nic není)</span>';
+    row.appendChild(txt);
+    var e = edits[b.i];
+    if (e) { var em = el('div', 'find ok fnd'); em.appendChild(el('span', 'lbl', 'Tvoje úprava zdroje (zapracuje Claude)')); em.appendChild(el('div', 'prop', e.after)); row.appendChild(em); }
+    if (b.s !== 'movedfrom') {
+      var mini = el('div', 'mini');
+      if (!ch) mini.appendChild(el('span', 'ln', 'ř. ' + b.line));
+      var edBox = el('div', 'box'); edBox.hidden = true;
+      var ta = el('textarea'); ta.id = 'ta-b' + b.i; ta.value = e ? e.after : (b.s === 'removed' ? b.bsrc : b.src); ta.setAttribute('aria-label', 'Zdroj LaTeX odstavce');
+      edBox.appendChild(el('span', 'lbl', 'Zdroj LaTeX: přepiš nebo dopiš text')); edBox.appendChild(ta);
+      var r1 = el('div', 'row');
+      r1.appendChild(btn('Uložit úpravu', 'pri', function () { if (ta.value === b.src) { edBox.hidden = true; return; } edits[b.i] = { after: ta.value }; save('edits', b.id, { line: b.line, before: b.src, after: ta.value }); refresh(b.i); summary(); toast('Úprava uložena'); }));
+      if (e) r1.appendChild(btn('Zrušit úpravu', '', function () { delete edits[b.i]; if (db) db.doc('edits/' + b.id).delete().catch(function () {}); refresh(b.i); summary(); }));
+      r1.appendChild(btn('Zavřít', '', function () { edBox.hidden = true; row.classList.remove('open'); }));
+      edBox.appendChild(r1);
+      var cmBox = el('div', 'box note'); cmBox.hidden = true;
+      var ct = el('textarea'); ct.id = 'ta-c' + b.i; ct.placeholder = 'Komentář k řádku ' + b.line; ct.setAttribute('aria-label', 'Komentář');
+      cmBox.appendChild(ct);
+      var r2 = el('div', 'row');
+      r2.appendChild(btn('Odeslat Claudovi', 'pri', function () { if (!ct.value.trim()) return; sendNote(b, ct.value.trim(), row).then(function () { ct.value = ''; cmBox.hidden = true; row.classList.remove('open'); }); }));
+      r2.appendChild(btn('Zavřít', '', function () { cmBox.hidden = true; row.classList.remove('open'); }));
+      cmBox.appendChild(r2);
+      mini.appendChild(btn(e ? 'Změnit úpravu' : 'Upravit text', '', function () { edBox.hidden = false; cmBox.hidden = true; row.classList.add('open'); ta.focus(); }));
+      mini.appendChild(btn('Komentář', '', function () { cmBox.hidden = false; edBox.hidden = true; row.classList.add('open'); ct.focus(); }));
+      row.appendChild(mini); row.appendChild(edBox); row.appendChild(cmBox);
+    }
+    (byBlock[b.i] || []).forEach(function (f) { row.appendChild(findingBox(f)); });
+    return row;
+  }
+
+  function refresh(i) {
+    var old = $('b' + i); if (!old) return;
+    if (old.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
+    var n = build(D.blocks[i]); old.replaceWith(n); typeset(n); dimming();
+  }
+  function dimming() {
+    var on = st.unit !== 'vše';
+    D.blocks.forEach(function (b) { var n = $('b' + b.i); if (n) n.classList.toggle('dim', on && isChange(b) && (b.u || []).indexOf(st.unit) < 0); });
+  }
+  function renderAll() {
+    var doc = $('doc'); doc.textContent = '';
+    D.blocks.forEach(function (b) { doc.appendChild(build(b)); });
+    typeset(doc); dimming(); summary();
+  }
+  function summary() {
+    var list = stops.filter(matches), all = changes.length, a = 0, r = 0;
+    changes.forEach(function (b) { var d = (dec[cid(b)] || {}).decision; if (d === 'accept') a++; if (d === 'revert') r++; });
+    var pos = list.findIndex(function (b) { return b.i === st.cur; });
+    $('cnt').textContent = (pos >= 0 ? pos + 1 : '–') + ' / ' + list.length;
+    var t = $('tallies'); t.textContent = '';
+    var fd = Object.keys(fdec).filter(function (k) { return fdec[k] && fdec[k].decision; }).length;
+    var todo = D.findings.filter(function (f) { return !f.noaction; }).length;
+    (PLAN ? [[D.findings.length, 'připomínek', 'info'], [fd + ' / ' + todo, 'rozhodnuto', fd >= todo ? 'ok' : 'warn'], [D.findings.length - todo, 'bez úpravy', ''], [Object.keys(edits).length, 'ručních úprav', '']] : [[all, 'změn celkem', ''], [a, 'přijato', 'ok'], [r, 'vráceno', 'bad'], [all - a - r, 'zbývá rozhodnout', 'warn'], [fd + ' / ' + D.findings.length, 'připomínek rozhodnuto', 'info'], [Object.keys(edits).length, 'ručních úprav', '']]).forEach(function (x) {
+      var d = el('div', 'tile ' + x[2]); d.appendChild(el('span', 'n', String(x[0]))); d.appendChild(el('span', 'l', x[1])); t.appendChild(d);
+    });
+    var q = $('quote'); q.hidden = st.unit === 'vše'; if (!q.hidden) q.textContent = st.unit + ': „' + (D.comments[st.unit] || '') + '“';
+    var left = st.unit === 'vše' ? [] : changes.filter(function (b) { return (b.u || []).indexOf(st.unit) >= 0 && !dec[cid(b)]; });
+    $('bulk').hidden = !left.length; $('bulk').textContent = 'Přijmout zbylé změny ' + st.unit + ' (' + left.length + ')';
+  }
+  function go(step) {
+    var list = stops.filter(matches); if (!list.length) { toast('Žádná změna neodpovídá filtru'); return; }
+    var pos = list.findIndex(function (b) { return b.i === st.cur; });
+    if (pos < 0) { var y = window.scrollY + 130; pos = list.findIndex(function (b) { var n = $('b' + b.i); return n && n.getBoundingClientRect().top + window.scrollY >= y; }); if (pos < 0) pos = step > 0 ? 0 : list.length - 1; else if (step < 0) pos = Math.max(0, pos - 1); }
+    else pos = (pos + step + list.length) % list.length;
+    var prev = $('b' + st.cur); if (prev) prev.classList.remove('cur');
+    st.cur = list[pos].i; var n = $('b' + st.cur); n.classList.add('cur'); n.scrollIntoView({ block: 'start', behavior: 'smooth' }); keep(); summary();
+  }
+  function sendNote(b, text, node) {
+    var id = 'n' + Date.now().toString(36), now = new Date().toISOString();
+    var note = { text: text, status: 'queued', createdAt: now, updatedAt: now, label: 'ř. ' + b.line + ((b.u || []).length ? ' (' + b.u.join(', ') + ')' : ''), snippet: b.src.replace(/\s+/g, ' ').slice(0, 160), selector: '#b' + b.i, tag: 'DIV', page: document.title, line: b.line };
+    var w = db ? db.doc('notes/' + id).set(note).catch(function () {}) : Promise.resolve();
+    var s = comments && comments.sendToClaude ? comments.anchorFor(node).then(function (a) { return comments.sendToClaude({ anchor: a, text: 'Komentář k ř. ' + b.line + ': ' + text }); }).then(function () { return true; }, function () { return false; }) : Promise.resolve(false);
+    return Promise.all([w, s]).then(function (r) { toast(r[1] ? 'Odesláno Claudovi' : (db ? 'Uloženo. V chatu napiš „zpracuj poznámky“.' : 'Odeslání se nepodařilo')); });
+  }
+
+  $('next').onclick = function () { go(1); }; $('prev').onclick = function () { go(-1); };
+  $('unit').onchange = function () { st.unit = this.value; st.cur = -1; keep(); dimming(); summary(); go(1); };
+  $('only').onchange = function () { st.only = this.value; keep(); summary(); };
+  $('view').onchange = function () { st.view = this.value; keep(); renderAll(); };
+  $('bulk').onclick = function () {
+    var left = changes.filter(function (b) { return (b.u || []).indexOf(st.unit) >= 0 && !dec[cid(b)]; });
+    left.reduce(function (p, b) { return p.then(function () { dec[cid(b)] = { decision: 'accept' }; return save('changes', cid(b), { decision: 'accept', line: b.line, status: b.s, units: b.u || [], snippet: b.src.replace(/\s+/g, ' ').slice(0, 140) }); }); }, Promise.resolve()).then(function () { renderAll(); toast('Přijato: ' + left.length); });
+  };
+  $('talk').onclick = function () { $('msg').hidden = false; $('msg').scrollIntoView({ block: 'center' }); $('msg-text').focus(); };
+  $('msg-close').onclick = function () { $('msg').hidden = true; };
+  $('msg-send').onclick = function () {
+    var text = $('msg-text').value.trim(); if (!text) return;
+    var done = function (ok) { $('msg-state').textContent = ok ? 'Odesláno.' : 'Uloženo jako poznámka. V chatu napiš „zpracuj poznámky“.'; if (ok) $('msg-text').value = ''; };
+    var id = 'n' + Date.now().toString(36), now = new Date().toISOString();
+    if (db) db.doc('notes/' + id).set({ text: text, status: 'queued', createdAt: now, updatedAt: now, label: 'zpráva ke stránce', selector: 'body', tag: 'BODY', page: document.title }).catch(function () {});
+    if (comments && comments.sendToClaude) comments.anchorFor($('h1')).then(function (a) { return comments.sendToClaude({ anchor: a, text: text }); }).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.target && /TEXTAREA|INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || (e.target && e.target.isContentEditable)) return;
+    var k = e.key.toLowerCase(), b = D.blocks[st.cur];
+    if (k === 'j') go(1); else if (k === 'k') go(-1);
+    else if (k === 'a' && b && isChange(b)) decide(b, 'accept'); else if (k === 'r' && b && isChange(b)) decide(b, 'revert');
+  });
+  document.addEventListener('selectionchange', function () {
+    var sel = window.getSelection(), sb = $('selbtn');
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !$('doc').contains(sel.anchorNode) || (sel.anchorNode.parentElement && sel.anchorNode.parentElement.closest('textarea'))) { sb.hidden = true; return; }
+    var r = sel.getRangeAt(0).getBoundingClientRect();
+    sb.style.top = (window.scrollY + r.bottom + 6) + 'px'; sb.style.left = Math.max(16, Math.min(window.scrollX + r.left, window.innerWidth - 190)) + 'px'; sb.hidden = false;
+  });
+  $('selbtn').onmousedown = function (e) { e.preventDefault(); };
+  $('selbtn').onclick = function () {
+    var sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
+    var range = sel.getRangeAt(0), node = sel.anchorNode.parentElement.closest('.blk');
+    if (comments && comments.openComposer) { comments.openComposer({ range: range }).catch(function () { toast('Komentář se nepodařilo otevřít'); }); $('selbtn').hidden = true; return; }
+    if (node) { var b = D.blocks[Number(node.id.slice(1))]; var q = sel.toString().slice(0, 200); var bx = node.querySelector('.box.note'), ta = bx && bx.querySelector('textarea'); if (ta) { bx.hidden = false; node.classList.add('open'); ta.value = '„' + q + '“: '; ta.focus(); } }
+    $('selbtn').hidden = true;
+  };
+
+  renderAll();
+  try { var y = Number(sessionStorage.getItem('prv2-y')); if (y) window.scrollTo(0, y); } catch (e) {}
+  window.addEventListener('pagehide', keep);
+
+  var use = window.claude && window.claude.use ? window.claude.use.bind(window.claude) : function () { return Promise.resolve(null); };
+  use('comments').then(function (c) { comments = c; }, function () {});
+  use('db').then(function (d) {
+    db = d;
+    if (!db) { $('dbnote').hidden = false; return; }
+    var lineToBlock = {}; D.blocks.forEach(function (b) { lineToBlock[b.id] = b.i; });
+    var diffKeys = function (a, b) { var out = {}; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out[k] = 1; }); return Object.keys(out); };
+    var blockOfChange = {}; changes.forEach(function (b) { blockOfChange[cid(b)] = b.i; });
+    var blockOfFinding = {}; D.findings.forEach(function (f) { blockOfFinding[f.id] = f.block; });
+    db.collection('changes').onSnapshot(function (snap) { var n = {}; snap.docs.forEach(function (x) { n[x.id] = x.data() || {}; }); var ks = diffKeys(dec, n); dec = n; ks.forEach(function (k) { if (blockOfChange[k] != null) refresh(blockOfChange[k]); }); summary(); }, function () { $('dbnote').hidden = false; });
+    db.collection('decisions').onSnapshot(function (snap) { var n = {}; snap.docs.forEach(function (x) { n[x.id] = x.data() || {}; }); var ks = diffKeys(fdec, n); fdec = n; ks.forEach(function (k) { if (blockOfFinding[k] != null) refresh(blockOfFinding[k]); }); summary(); }, function () {});
+    db.collection('edits').onSnapshot(function (snap) { var n = {}; snap.docs.forEach(function (x) { var v = x.data() || {}; if (lineToBlock[x.id] != null) n[lineToBlock[x.id]] = v; }); var ks = diffKeys(edits, n); edits = n; ks.forEach(function (k) { refresh(Number(k)); }); summary(); }, function () {});
+  }, function () { $('dbnote').hidden = false; });
+})();
+</script>
+<script>/*ANNOTATE*/</script>

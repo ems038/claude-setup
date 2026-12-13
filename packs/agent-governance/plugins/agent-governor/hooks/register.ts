@@ -5,11 +5,11 @@ import {
   isCommitCommand, isEscapeCommand, isGuardedMcpTool, isRalphSkill, isRalphStart, ralphArgsProblem, toRepoPath, touchesRuns,
 } from '../src/guards.ts'
 import { Ledger, type AgentStats } from '../src/ledger.ts'
-import { MANAGER_SYSTEM, parseVerdict } from '../src/manager.ts'
+import { completionText, MANAGER_SYSTEM, parseVerdict } from '../src/manager.ts'
 import { agentsModel } from '../src/models/agents.ts'
 import { emptyFiles, filesModel, parseGitStatus, touch } from '../src/models/files.ts'
 import { emptyTasks, taskReducer } from '../src/models/tasks.ts'
-import { parseAgentName } from '../src/names.ts'
+import { agentIdentity } from '../src/names.ts'
 import { buildPacket } from '../src/packet.ts'
 import { allowedPaths, PHASE_FILE, parsePhase, spawnDecision } from '../src/phase.ts'
 import { nextFib, pointsOf, taskBudget, taskPoints } from '../src/points.ts'
@@ -24,6 +24,8 @@ import { evaluateCall, evaluateStep, type Trigger } from '../src/watchdog.ts'
 type Api = Parameters<Parameters<On>[2]>[0]
 
 const DASHBOARD_URL = 'http://localhost:4981'
+// An agent the harness no longer lists and that has done nothing for this long has ended.
+const IDLE_DONE_MS = 120_000
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
 const TASK_TOOLS = new Set(['TaskCreate', 'TaskUpdate', 'TodoWrite'])
 
@@ -38,6 +40,12 @@ const specOf = (role: string) => (Object.hasOwn(ROSTER, role) ? ROSTER[role] : u
 const budgetOf = (s: AgentStats) => taskBudget(state.header, s.task, specOf(s.role) ?? ROSTER.implementer)
 
 // Mods rule: `$` never crosses an import — every API call stays in this file.
+// Transparent body: the pane sits on the terminal's own background instead of a grey panel.
+const openPane = ($: Api, id: string, title: string) => $.ui.open({ id, title, backgroundColor: 'transparent' })
+// Ghostty and kitty draw real pixels; inside tmux the protocol needs passthrough, so stay on cells there.
+let pixels = false
+const surfaceOf = (surface: string) => (surface === 'terminal' && pixels ? 'terminal-pixels' : surface)
+
 function redraw($: Api): void {
   try { $.ui.invalidate('ui.render') } catch { /* no surface */ }
 }
@@ -83,7 +91,7 @@ async function handleIncident($: Api, s: AgentStats, t: Trigger): Promise<{ deny
     })
     let raw: string | null = null
     let error: string | null = null
-    try { raw = await $.model.complete({ model: 'opus', system: MANAGER_SYSTEM, prompt: packet, maxTokens: 400 }) } catch (err) { error = String(err) }
+    try { ({ raw, error } = completionText(await $.model.complete({ model: 'opus', system: MANAGER_SYSTEM, prompt: packet, maxTokens: 400 }))) } catch (err) { error = String(err) }
     const verdict = parseVerdict(raw, error, t)
     const answer = await $.ui.ask(questionText(s, t, verdict), { header: 'Supervisor', options: OPTIONS })
     const decision = mapAnswer(answer)
@@ -116,8 +124,12 @@ export function register(on: On): void {
     await $.command.register({ name: 'agents-board', description: 'Open the Agents pane' })
     await $.command.register({ name: 'files', description: 'Open the Files pane' })
     await $.command.register({ name: 'overview', description: 'Open the Overview pane (agents, progress, files)' })
-    await $.ui.open({ id: 'overview', title: 'Overview' })
-    if (state.header?.approved_by_matej) await $.ui.open({ id: 'agent-board', title: 'Agents' })
+    try {
+      const term = (await $.env.get('TERM_PROGRAM')) ?? ''
+      pixels = /ghostty|kitty/i.test(term) && !(await $.env.get('TMUX'))
+    } catch { pixels = false }
+    await openPane($, 'overview', 'Overview')
+    if (state.header?.approved_by_matej) await openPane($, 'agent-board', 'Agents')
     $.clock.every(1000, () => { if (ledger.list().some((a) => a.state === 'running')) redraw($) })
     return next(e)
   }).catch(failOpen)
@@ -126,7 +138,7 @@ export function register(on: On): void {
   on('command.run', async ($, e, next) => {
     const panes: Record<string, [string, string]> = { 'agents-board': ['agent-board', 'Agents'], files: ['files', 'Files'], overview: ['overview', 'Overview'] }
     if (Object.hasOwn(panes, e.command)) {
-      await $.ui.open({ id: panes[e.command][0], title: panes[e.command][1] })
+      await openPane($, panes[e.command][0], panes[e.command][1])
       return {}
     }
     if (!isRalphStart(e.command)) return next(e)
@@ -152,12 +164,13 @@ export function register(on: On): void {
     if (state.headerError) return { deny: `Run header invalid (${state.headerError}). Ask Matej to fix ${PHASE_FILE}.` }
     const decision = spawnDecision(state.header, e.description, ledger.phaseTokens)
     if (!decision.allow) return { deny: decision.reason }
-    const id = parseAgentName(e.description)
-    const spec = decision.managed && id ? specOf(id.role) : undefined
+    // Every spawn is shown on the board, built-in or undefined roles included.
+    const who = agentIdentity(e.description, e.subagentType)
+    const spec = decision.managed && who.managed ? specOf(who.role) : undefined
     const res = await next(spec ? { ...e, model: spec.model } : e)
     if (res.agentId) {
-      ledger.register(res.agentId, id?.role ?? e.subagentType, id?.task ?? '-', res.model ?? '?', specOf(id?.role ?? ''))
-      if (state.header?.approved_by_matej) await $.ui.open({ id: 'agent-board', title: 'Agents' })
+      ledger.register(res.agentId, who.role, who.task, res.model ?? '?', specOf(who.role), who.title)
+      await openPane($, 'agent-board', 'Agents')
     }
     redraw($)
     return res
@@ -168,14 +181,16 @@ export function register(on: On): void {
     if (e.agentId) {
       const s = ledger.recordStep(e.agentId, res.usage, res.answer)
       const t = evaluateStep(s, s.task.startsWith('T') ? ledger.taskTokens(s.task) : s.tokens, budgetOf(s))
-      if (t && !(t.kind === 'stall' && !(specOf(s.role)?.canWrite ?? true))) pending.set(e.agentId, t)
+      if (t) pending.set(e.agentId, t)
       redraw($)
     }
     return res
   })
 
   on('classic.SubagentStop', async ($, e, next) => {
-    const id = String((e as { agent_id?: string }).agent_id ?? '')
+    // The hook names the agent `agent_id`; the bus names it `agentId`. Either ends it.
+    const stop = e as { agent_id?: string; agentId?: string }
+    const id = String(stop.agent_id ?? stop.agentId ?? '')
     if (id) ledger.finish(id, 'done')
     redraw($)
     return next(e)
@@ -221,13 +236,17 @@ export function register(on: On): void {
   }).catch(failOpen)
 
   on('ui.render', { component: 'Pane', requestId: 'agent-board' }, async ($, e) => {
-    for (const a of await $.agent.list()) {
+    const known = await $.agent.list()
+    for (const a of known) {
       if (a.status === 'completed') ledger.finish(a.id, 'done')
       if (a.status === 'failed' || a.status === 'killed') ledger.finish(a.id, 'stopped')
     }
+    // A foreground agent that ended is no longer listed and its stop event may never have reached us: without
+    // this it stays "running" on the board with its clock counting for days.
+    ledger.sweep(new Set(known.map((a) => a.id)), IDLE_DONE_MS)
     const usage = await $.session.usage()
     const m = agentsModel({ agents: ledger.list(), header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000, incidents })
-    return AgentsPane($.ui.resolve(e) as never, m, e.props.bodyColumns, e.surface, DASHBOARD_URL) as never
+    return AgentsPane($.ui.resolve(e) as never, m, e.props.bodyColumns, surfaceOf(e.surface), DASHBOARD_URL) as never
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -236,6 +255,14 @@ export function register(on: On): void {
     if (!m) return below
     const E = $.ui.resolve(e) as never as { Box: (p: object) => unknown }
     return E.Box({ flexDirection: 'column', children: [ProgressBand(E as never, m, e.props.bodyColumns), below] }) as never
+  })
+
+  // A heads-up note (you-should-know) gets an amber frame so it stands apart from the transcript.
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) => {
+    const band = await next(e)
+    if (e.props.isCollapsed || !e.props.rows.some((r) => r.plugin.includes('you-should-know'))) return band
+    const E = $.ui.resolve(e) as never as { Box: (p: object) => unknown }
+    return E.Box({ borderStyle: 'round', borderColor: '#e0af68', paddingX: 1, flexDirection: 'column', children: [band] }) as never
   })
 
   on('ui.render', { component: 'Pane', requestId: 'files' }, async ($, e) => {
@@ -258,6 +285,6 @@ export function register(on: On): void {
     const usage = await $.session.usage()
     const a = agentsModel({ agents: ledger.list(), header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000, incidents })
     const project = state.cwd.split('/').pop() || 'project'
-    return OverviewPane($.ui.resolve(e) as never, a, bandModel(mainTasks, state.header?.name ?? null), filesModel(files, project), e.props.bodyColumns, e.surface) as never
+    return OverviewPane($.ui.resolve(e) as never, a, bandModel(mainTasks, state.header?.name ?? null), filesModel(files, project), e.props.bodyColumns, surfaceOf(e.surface)) as never
   })
 }

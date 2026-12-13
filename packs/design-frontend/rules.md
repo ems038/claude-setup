@@ -17,11 +17,42 @@ Animations: **GSAP** (primary) + Lenis for smooth scrolling. No CSS framework mi
 | Any UI motion/animation | `design-motion-principles` skill | Before writing animation code; audit mode for existing motion |
 | Any prose output (docs, articles, UX copy) | `humanizer` skill | ALWAYS run on final drafts; has dedicated CZ/SK section |
 | Clone/reference a site's design | design-md-chrome extension (`~/projects/tools/design-md-chrome`) | Extract DESIGN.md from any site → feed to Impeccable/Stitch |
+| Design examples / design systems | `stitch` MCP | used by the `designer` agent |
+| Rendered video (promo, explainer, social, data-driven) | Remotion skills (`remotion-dev/skills`) via `motion-designer` agent | install: `agent-governance/install.md` step 5 |
+| Quick video clip / prototype from HTML | HyperFrames skills (`heygen-com/hyperframes`) via `motion-designer` | HTML + GSAP timeline; encode with `encode-web-video.sh` (ffmpeg) |
+
+Motion precedence: live web/app motion (hero, micro-interactions, transitions) = design-motion-principles
++ the project's animation library — never HyperFrames/Remotion, even though the `hyperframes` skill
+claims to be the mandatory entry point for any animation. HyperFrames/Remotion only for rendered
+video or decks (MP4/WebM, slideshow). Choice per motion-designer agent: Remotion = explainer, promo,
+release, social, data-driven/templated; HyperFrames = quick one-off clip or HTML prototype, slideshow, captions.
+Install: `bunx skills add remotion-dev/skills -g -a claude-code -s '*' -y` (same for `heygen-com/hyperframes`).
 
 Order on a full build: **ui-ux-pro-max (research) → impeccable (direction + build) →
 design-motion-principles (motion) → /impeccable audit (verify) → humanizer (copy)**.
 Skills complement each other — ui-ux-pro-max is a database, impeccable is a workflow,
 taste is a shortcut. Never run taste and impeccable on the same component simultaneously.
+
+## Design references (binding, ALL repos and website design)
+
+Before setting a design direction (`/impeccable craft`, `taste`, hero/landing work, redesign)
+browse the relevant galleries below and name 2–4 concrete references in the direction —
+never design from defaults alone. Extract a chosen site via design-md-chrome → DESIGN.md.
+
+| Source | What for |
+|---|---|
+| **godly.design** — https://godly.design | curated gallery of top web/app/UI work — layout, typography, hero direction |
+| **transitions.dev** — https://transitions.dev | UI transitions catalogue (made for AI agents) — page/element transition patterns |
+| **animos.app** — https://animos.app | motion templates for design showcases — export MP4/WebM mockups and promo motion |
+| **deck.gallery** — https://deck.gallery | curated presentation decks — slides, keynotes, brand guidelines |
+| **21st.dev** — https://21st.dev | 12k+ React + Tailwind components/templates, one-command install (Magic MCP for agents) |
+| **Sketchfab** — https://sketchfab.com | 3D models for hero/scenes — check licence (CC-BY etc.) before use |
+
+Rules:
+- References inspire, they are not copied 1:1; components from 21st.dev still go through
+  Atomic Design placement and the library registry below.
+- Record chosen references per project (repo vault / `DESIGN.md`), with the reason.
+- New sources: add them here and to vault [[domains/design-references]] in the same change.
 
 ## Component architecture — Atomic Design (binding, ALL repos and projects)
 

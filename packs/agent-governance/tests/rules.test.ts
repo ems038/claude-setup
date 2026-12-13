@@ -20,5 +20,7 @@ test('constitution covers the binding rulings', () => {
     'Surgical Changes',
     'Goal-Driven Execution',
     'bounded by maxTurns and the phase budget',
+    'at most 3 rounds',
+    'never told its points',
   ]) expect(rules).toContain(needle)
 })

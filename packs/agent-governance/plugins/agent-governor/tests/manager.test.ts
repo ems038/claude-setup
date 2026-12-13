@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 import { Ledger } from '../src/ledger.ts'
 import { buildPacket, PACKET_MAX } from '../src/packet.ts'
-import { parseVerdict } from '../src/manager.ts'
+import { completionText, parseVerdict } from '../src/manager.ts'
 import { applyDecision, mapAnswer, OPTIONS, serial } from '../src/decide.ts'
 import { ROSTER } from '../src/roster.ts'
 
@@ -19,6 +19,12 @@ describe('manager', () => {
     expect(parseVerdict('```json\n{"creep": true, "kind": "loop", "evidence": "e", "recommendation": "stop"}\n```', null, t).kind).toBe('loop')
     expect(parseVerdict(null, 'overloaded', t).evidence).toContain('manager unavailable')
     expect(parseVerdict('I think it loops', null, t).evidence).toContain('I think it loops')
+  })
+  test('model reply is a result object, not a string: answered text parses, a refusal still pauses', () => {
+    const ok = completionText({ isAnswered: true, text: '{"creep": false, "kind": "none", "evidence": "e", "recommendation": "continue"}' })
+    expect(parseVerdict(ok.raw, ok.error, t).creep).toBe(false)
+    const no = completionText({ isAnswered: false, reason: 'api-error' })
+    expect(parseVerdict(no.raw, no.error, t).evidence).toContain('manager unavailable (api-error)')
   })
   test('decisions', () => {
     expect(mapAnswer(OPTIONS[1])).toEqual({ kind: 'raise' })

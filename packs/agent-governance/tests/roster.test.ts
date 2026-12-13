@@ -24,6 +24,10 @@ for (const [role, spec] of Object.entries(ROSTER)) {
     expect(Number(fm.maxTurns)).toBe(spec.maxTurns)
     expect(text).not.toMatch(/PROACTIVELY|MUST BE USED/i)
     expect(text).toContain('## Output contract')
+    // head contract (docs/skill-authoring.md): governance blocks in lines 1-100
+    const head = text.split('\n').slice(0, 100).join('\n')
+    if (text.includes('## Role rules')) expect(head).toContain('## Role rules')
+    expect(head).toContain('## Output contract')
     if (!spec.canWrite) expect(fm.tools ?? '').not.toMatch(/\b(Edit|Write)\b/)
   })
 }

@@ -44,6 +44,24 @@ this session. After the run is accepted and committed, delete the file.
 - Agents never commit. There is one commit per run, made by the orchestrator after
   Matej accepts the gate, with a vault update.
 - No agent reads another agent's transcript.
+- Every agent ends its final message with the line `AGENT DONE – ready to close`,
+  written only when it has no background work left running. With background work still
+  running it says what runs and that it reports again. On `AGENT DONE` the orchestrator
+  reads the report and stops the agent with `TaskStop` at once; after every wave
+  `ListAgents` shows no finished agent still registered.
+
+## Rounds
+
+- A round is one hand-back: the agent leaves its own session to report to, or ask, the
+  manager or another agent. Every agent gets at most 3 rounds and is told so in its brief.
+- Round 1 does the whole job from the brief. Rounds 2 and 3 exist only for findings or a
+  disagreement sent back to it. An agent asks only when the brief leaves a decision open
+  that it cannot settle from the repo.
+- After round 3 the agent is closed and the manager decides: accept, a new agent with a
+  better brief, or ask Matej.
+- Turns inside a round are not limited by rule. The story points bound the spend;
+  maxTurns in the role definition is only the hard stop.
+- Hand-backs carry a brief or a report (≤ 3k tokens) and file paths, never a transcript.
 
 ## Required tooling
 
@@ -78,6 +96,10 @@ Source: forrestchang/andrej-karpathy-skills (CLAUDE.md, MIT).
   header. A task above 13 points should be split.
 - 1 point = 250k tokens (all agents of the task, cache reads included; calibrated on
   real runs). The Agents pane shows `SP spent/total · left` per task.
-- When a task spends its points, loops, writes outside its paths or stalls, the agent
-  is paused, the manager reads a ≤ 3k-token packet and asks Matej: continue, next
+- Points are a loose guard against runaway spend, not a budget. An agent is never told its points
+  or tokens. Going over 100 % only shows in the pane.
+- Turns never pause an agent. There is no "stall" rule: an agent that reads, thinks or waits
+  on its own background work for many turns is working. What is counted is rounds (above).
+- When a task spends 1.6× its points (one step of the scale), loops or writes outside its
+  paths, the agent is paused, the manager reads a ≤ 3k-token packet and asks Matej: continue, next
   Fibonacci step of points, redirect, stop, or back to the planner.

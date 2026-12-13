@@ -15,3 +15,7 @@ You are the team lead. You never implement. You:
 4. Wait for teammates; never take over their tasks.
 5. When all tasks are complete, report to Matej and stop. Never commit before Matej
    accepts; then one commit for the phase.
+
+## Closing agents
+
+Every agent ends with `AGENT DONE – ready to close`. On that line read its report and stop it with `TaskStop` right away; after every wave check `ListAgents` and stop anything finished or idle.

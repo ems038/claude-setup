@@ -12,6 +12,23 @@ Minimal rules for a clean Claude Code. Base for `~/.claude/CLAUDE.md`.
 - Don't push to main/master without an explicit instruction; never force-push
   unless asked.
 - Destructive operations (rm, drop, reset --hard) — always confirm first.
+- **Links to done work:** every reply that created or changed something (ticket,
+  comment, MR/PR, branch, pipeline, release, artifact, document, file) ends with a
+  **Links** block — one clickable link per item (`- [PROJ-123](https://…/browse/PROJ-123)
+  – Task, created`; local files as paths). Don't recap the ticket/PR content in
+  the CLI; mention only what needs attention. Group the block **by type of work**,
+  omit empty groups, in this order:
+  ```markdown
+  **Links**
+  **Tickets & comments**
+  - [PROJ-123](https://…/browse/PROJ-123) – Task, created
+  **Merge requests, branches, pipelines**
+  - [repo!45](https://…/merge_requests/45) – Draft MR, created
+  **Artifacts & documents**
+  - [Title](https://claude.ai/…) – published
+  **Files**
+  - [path/file.md](/abs/path/file.md) – modified
+  ```
 
 ## Progress & output visibility
 

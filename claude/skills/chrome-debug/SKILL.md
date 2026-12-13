@@ -5,13 +5,33 @@ description: Launch/reuse a single persistent Chrome debug profile and drive it 
 
 # chrome-debug
 
-> One persistent Chrome debug profile, reused every time, driven through the `chrome-devtools` MCP. Project-agnostic — use it for any frontend, web app, localhost, or site.
+## About
 
-## Fixed invariants (never vary these)
+One persistent Chrome debug profile, reused every time, driven through the
+`chrome-devtools` MCP. Project-agnostic — any frontend, web app, localhost or
+site. Because the profile persists, logins, cookies and saved passwords survive
+between sessions and projects.
 
-- **Profile:** `~/.config/chrome-debug` — the ONE profile. Never create a per-project or throwaway profile. Reusing it is what keeps logins / cookies / saved passwords alive between sessions.
-- **Debug port:** `9222`.
-- **Browser:** prefer **Google Chrome Beta**, fall back to stable Chrome, then Linux `google-chrome`.
+## Index
+
+| § | Section | What it covers |
+|---|---|---|
+| 1 | When to invoke | trigger phrases (browser, frontend, localhost, screenshot, click/fill) and any `mcp__chrome-devtools__*` call |
+| 2 | Ensure the debug window is up | idempotent bash: pick the Chrome binary, reuse or launch the profile on :9222, open a URL |
+| 3 | Drive it via chrome-devtools MCP | available MCP tools + recovery when MCP cannot connect |
+| 4 | Login / credentials rule | pre-filled form → click; empty → pause for the user; which credentials may be typed |
+
+## Key rules (standing — apply for the whole task)
+
+- **Profile:** `~/.config/chrome-debug` — the ONE profile. Never create a
+  per-project or throwaway profile; reusing it keeps logins alive.
+- **Debug port:** `9222`. **Browser:** Google Chrome Beta → stable Chrome →
+  Linux `google-chrome` / `chromium`.
+- Run the §2 block before the first chrome-devtools MCP call; on
+  `Could not connect to Chrome` re-run it (same profile, no new one).
+- New window in the running profile → MCP `new_page`, not a relaunch.
+- Never type the user's personal credentials; empty login form → pause and ask
+  the user to log in (§4).
 
 ## 1. When to invoke
 

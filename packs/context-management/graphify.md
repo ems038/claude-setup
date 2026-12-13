@@ -31,3 +31,11 @@ visualization + JSON + audit report + Obsidian notes.
 
 Graphify notes are compatible with Obsidian — open `graphify-out/notes/`
 as part of the vault or ingest them into the wiki (`ingest graphify-out/notes/`).
+
+## Local patch on the upstream skill
+
+`claude/skills/graphify/SKILL.md` is upstream graphify (version in
+`.graphify_version`) plus a local head: a rewritten `description`, an
+About / Index / Key rules block in lines 1–100, and `# Part 1–5` headings over
+the upstream sections (`docs/skill-authoring.md`). After an upstream update
+re-apply that head, then run `scripts/check-skill-heads.sh`.

@@ -14,6 +14,10 @@ Two layers of memory, both mandatory to maintain:
    `wiki/index.md` (catalog), `wiki/log.md` (append-only, newest on top).
 2. **Repo vault `<repo>/vault/`** — project memory (architecture, decisions,
    gaps), versioned with the repo. Every repeatedly-touched project should have one.
+   **One canonical layout for every project** (`packs/context-management/repo-vault.md`):
+   `CLAUDE.md` (schema), `_index.md` (master MOC), `log.md`, `_templates/`, `raw/`,
+   `wiki/` (overview, architecture, decisions, gaps), `output/`, each folder with `_index.md`.
+   Created only via `vault-scaffold <repo>` or `/new-project`, never by hand.
 
 ### Memory update rules
 
@@ -25,7 +29,8 @@ Two layers of memory, both mandatory to maintain:
   `~/vault` (`/save`) + `wiki/index.md`. A commit without the corresponding
   vault/index update is incomplete (the `vault-commit-reminder` hook nudges this).
 - **Indexes are mandatory:** after every write, update `wiki/index.md` (global)
-  or the repo vault's index.
+  or, in a repo vault, the folder `_index.md` + the master `_index.md` Recent list
+  + a `log.md` entry on top.
 - Never rely on conversation memory — verify against the vault and primary
   sources (source-of-truth hierarchy: vault → primary documents → docs).
 - Fix/delete stale entries when found, not "later".
@@ -144,7 +149,7 @@ Deterministic hooks turn advisory rules into guaranteed ones (see `claude/hooks/
 - `pre-compact-snapshot` (PreCompact) — snapshots the transcript and preserves the
   active plan/decisions across auto-compaction.
 - `session-load` (SessionStart) — loads `~/vault/wiki/hot.md` + the repo vault
-  index + the last snapshot into context.
+  index (`vault/_index.md`, legacy `vault/index.md`) + the last snapshot into context.
 - `session-persist` (SessionEnd) — prepends a session marker to the vault log and
   queues `~/.claude/learn-queue.md` for pattern extraction (continuous learning).
 

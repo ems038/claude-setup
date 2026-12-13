@@ -1,12 +1,58 @@
 ---
 name: graphify
-description: any input (code, docs, papers, images) → knowledge graph → clustered communities → HTML + JSON + audit report
+description: Build or query a persistent knowledge graph of any folder (code, docs, papers, images, video) — clustered communities, EXTRACTED/INFERRED/AMBIGUOUS audit trail, interactive HTML + GraphRAG JSON + GRAPH_REPORT.md. Use for /graphify, to map a new codebase or research corpus, or to query / path / explain an existing graphify-out/graph.json.
 trigger: /graphify
 ---
 
 # /graphify
 
-Turn any folder of files into a navigable knowledge graph with community detection, an honest audit trail, and three outputs: interactive HTML, GraphRAG-ready JSON, and a plain-language GRAPH_REPORT.md.
+## About
+
+Turns a folder into a knowledge graph that persists in `graphify-out/` across
+sessions: the build pipeline extracts entities (AST + semantic subagents),
+clusters them into communities and reports god nodes and surprising links;
+the subcommands then query that graph without re-reading the corpus.
+Local note: this About / Index / Key rules block and the `# Part` headings are a
+claude-setup addition on top of upstream graphify 0.4.14 — re-apply them after
+an upstream update (`packs/context-management/graphify.md`).
+
+## Index
+
+Section headings below are exact `## ` / `### ` titles — grep them to jump.
+
+| Part | Sections | Read when |
+|---|---|---|
+| 1 Reference | `Usage` (every command and flag) · `What graphify is for` | picking the right command or explaining the tool |
+| 2 Build pipeline | `What You Must Do When Invoked`: Step 1 install + interpreter · 2 detect files + corpus gate · 2.5 transcribe video/audio · 3 extract (AST ∥ semantic subagents, merge) · 4 build, cluster, analyze · 5 label communities · 6 HTML + opt-in Obsidian, 6b wiki · 7 Neo4j / SVG / GraphML / MCP exports · 8 token benchmark · 9 manifest, cost tracker, cleanup, final report | running `/graphify [path]` — the full build |
+| 3 Existing graph | `Interpreter guard for subcommands` · `For --update` · `For --cluster-only` · `For /graphify query` (BFS/DFS, budget) · `For /graphify path` · `For /graphify explain` · `For /graphify add` · `For --watch` | the graph exists and the user wants to refresh, re-cluster, ask, trace or add a URL |
+| 4 Integrations | `For git commit hook` · `For native CLAUDE.md integration` | making graphify always-on in a repo |
+| 5 Rules | `Honesty Rules` | always — summarized in Key rules |
+
+## Key rules (standing — apply for the whole task)
+
+- No path given → use `.`; never ask the user for a path.
+- Build: Steps 1–9 in order, none skipped; optional steps only with their flag.
+- Every bash block uses `$(cat graphify-out/.graphify_python)`, never bare
+  `python3`; subcommands (Part 3) run the interpreter guard first.
+- Corpus gate: > 2,000,000 words or > 200 files → warn, show the top 5
+  subdirectories, wait for the user's choice. 0 files → stop.
+- Never print the raw detect JSON; show the clean summary; sensitive files
+  skipped → report the count only, never names.
+- Step 3 semantic extraction MUST use the Agent tool with
+  `subagent_type="general-purpose"` (never `Explore`: read-only, silently drops
+  chunks); with `--mode deep` pass `DEEP_MODE=true` to every subagent. A failed
+  chunk → warn and continue, do not abort.
+- Every edge carries `confidence_score` (EXTRACTED = 1.0; never default 0.5).
+- `ERROR: Graph is empty` → stop and explain; no labeling or visualization.
+- HTML always (unless `--no-viz`); Obsidian vault only with explicit `--obsidian`.
+- Final report: paste only God Nodes, Surprising Connections, Suggested
+  Questions — never the full GRAPH_REPORT.md; then offer the best question.
+- Query / path / explain: check `graphify-out/graph.json` exists, else tell the
+  user to run `/graphify <path>` first.
+- Honesty: never invent an edge (unsure → AMBIGUOUS); always show token cost;
+  raw cohesion numbers, no symbols; warn before HTML viz of > 5,000 nodes.
+
+# Part 1 — Reference
 
 ## Usage
 
@@ -52,6 +98,8 @@ Use it for:
 - A reading list (papers + tweets + notes → one navigable graph)
 - A research corpus (citation graph + concept graph in one)
 - Your personal /raw folder (drop everything in, let it grow, query it)
+
+# Part 2 — Build pipeline (`/graphify [path]`)
 
 ## What You Must Do When Invoked
 
@@ -771,6 +819,8 @@ The graph is the map. Your job after the pipeline is to be the guide.
 
 ---
 
+# Part 3 — Commands on an existing graph
+
 ## Interpreter guard for subcommands
 
 Before running any subcommand below (`--update`, `--cluster-only`, `query`, `path`, `explain`, `add`), check that `.graphify_python` exists. If it's missing (e.g. user deleted `graphify-out/`), re-resolve the interpreter first:
@@ -1265,6 +1315,8 @@ For agentic workflows: run `--watch` in a background terminal. Code changes from
 
 ---
 
+# Part 4 — Integrations
+
 ## For git commit hook
 
 Install a post-commit hook that auto-rebuilds the graph after every commit. No background process needed - triggers once per commit, works with any editor.
@@ -1296,6 +1348,8 @@ graphify claude uninstall  # remove the section
 ```
 
 ---
+
+# Part 5 — Rules
 
 ## Honesty Rules
 

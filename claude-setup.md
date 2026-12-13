@@ -55,7 +55,7 @@ to change something.
 | `packs/academic/` | rules.md (academic tone, ISO 690, Q1/Q2) + prisma.md (PRISMA 2020) + thesis-structure.md (institution-neutral thesis/dissertation structure, ISO 7144/690/214 — adapt to your institution) |
 | `packs/context-management/` | obsidian.md (vault structure) + graphify.md |
 | `packs/agent-governance/` | rules.md (constitution), agents/ (roles), workflows/phase-run.js, plugins/agent-governor (mod: guards, story points, manager pauses, panes), TEAM/, install.sh + install.md |
-| `claude/` | settings.template.json, statusline.sh, hooks/, commands/, skills/graphify |
+| `claude/` | settings.template.json, statusline.sh, hooks/, commands/, skills/ (chrome-debug, graphify) — head contract `docs/skill-authoring.md`, lint `scripts/check-skill-heads.sh` |
 | `claude/hooks/` | enforcement + memory hooks (secret-scan, vault-commit-reminder, pre-compact snapshot, session load/persist) |
 
 ## Plugins (for interview step 2)
@@ -95,7 +95,6 @@ Baked into the generated CLAUDE.md and enforced by hooks:
   through tail.
 
 ## After setup (manual)
-
 1. `claude` login, `gh auth login`
 2. API keys (`REPLACE_ME` in `~/.claude.json`) — the setup prints which ones
 3. Vault: "set up wiki" (power profile)
