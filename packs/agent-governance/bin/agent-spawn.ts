@@ -14,11 +14,29 @@ export type Deps = { agentsDir: string; now: () => string; runClaude: RunClaude;
 type Listed = { id?: string; sessionId?: string; pid?: number | null }
 
 const WRITERS = new Set(['implementer', 'mechanic', 'designer', 'motion-designer', 'fixer', 'simplifier', 'paper-editor'])
-// Deny rules hold even in bypass mode: defense in depth next to the agent-guard hook.
-const SESSION_SETTINGS = JSON.stringify({
-  remoteControlAtStartup: false,
-  permissions: { deny: ['Bash(git push:*)', 'Bash(gh pr create:*)', 'Bash(gh pr merge:*)', 'Bash(claude:*)', 'Bash(agent-spawn:*)'] },
-})
+// Deny rules hold even in bypass mode: defense in depth next to the agent-guard hook. The sandbox
+// confines every Bash command (and its children) at OS level: writes only in the worktree, the
+// repo's git object/ref store and caches; no unsandboxed retry; git hosts unreachable (no push).
+const DENY = ['Bash(git push:*)', 'Bash(gh pr create:*)', 'Bash(gh pr merge:*)', 'Bash(claude:*)', 'Bash(agent-spawn:*)']
+const GIT_HOSTS = ['github.com', '*.github.com', 'ssh.github.com', 'gitlab.com', '*.gitlab.com', 'bitbucket.org', '*.bitbucket.org']
+const REGISTRIES = ['registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org']
+const CACHES = ['~/.bun/install/cache', '~/.cache', '~/Library/Caches', '~/.npm']
+
+export function sessionSettings(root: string, name: string): string {
+  const git = join(root, '.git')
+  return JSON.stringify({
+    remoteControlAtStartup: false,
+    permissions: { deny: DENY },
+    sandbox: {
+      enabled: true, allowUnsandboxedCommands: false, failIfUnavailable: true,
+      filesystem: {
+        allowWrite: [join(git, 'objects'), join(git, 'refs'), join(git, 'logs'), join(git, 'worktrees', name), ...CACHES],
+        denyWrite: [join(git, 'hooks'), join(git, 'config'), join(root, '.superpowers')],
+      },
+      network: { allowedDomains: REGISTRIES, deniedDomains: GIT_HOSTS },
+    },
+  })
+}
 const USAGE = 'usage: agent-spawn <role> <task> --brief <file> [--paths <glob>…] [--points <n>]'
 
 function parse(argv: string[]) {
@@ -123,7 +141,7 @@ async function spawnLocked(a: NonNullable<ReturnType<typeof parse>>, root: strin
   excludeAgentFiles(root)
   const prompt = `[agent-brief] ${readFileSync(a.brief, 'utf8').trim()}\n${footer(a.paths)}`
   const res = await deps.runClaude(['--bg', '--worktree', name, '--name', name, '--agent', a.role,
-    '--permission-mode', 'bypassPermissions', '--settings', SESSION_SETTINGS, prompt], root)
+    '--permission-mode', 'bypassPermissions', '--settings', sessionSettings(root, name), prompt], root)
   const shortId = res.stdout.match(/claude attach (\w+)/)?.[1]
   if (res.code !== 0 || !shortId) return { code: 1, out: `spawn failed: ${res.stderr.trim() || res.stdout.trim()}` }
   let found: Listed | undefined

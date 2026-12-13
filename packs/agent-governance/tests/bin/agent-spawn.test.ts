@@ -132,3 +132,17 @@ test('a held spawn lock refuses instead of racing, and agent files are excluded 
   expect(exclude).toContain('.claude/agent-report.json')
   expect(exclude).toContain('.claude/agent-question.md')
 })
+
+test('agent sessions run in the Claude Code sandbox: writes confined, no escape hatch, git hosts denied', async () => {
+  const { root, brief, calls, deps } = setup()
+  expect((await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/'], root, deps)).code).toBe(0)
+  const bg = calls.find((c) => c[0] === '--bg')!
+  const { sandbox } = JSON.parse(bg[10])
+  expect(sandbox).toMatchObject({ enabled: true, allowUnsandboxedCommands: false, failIfUnavailable: true })
+  expect(sandbox.filesystem.allowWrite).toEqual(expect.arrayContaining([
+    `${root}/.git/objects`, `${root}/.git/refs`, `${root}/.git/logs`, `${root}/.git/worktrees/implementer-t1`,
+  ]))
+  expect(sandbox.filesystem.denyWrite).toEqual(expect.arrayContaining([`${root}/.git/hooks`, `${root}/.git/config`, `${root}/.superpowers`]))
+  expect(sandbox.network.deniedDomains).toEqual(expect.arrayContaining(['github.com', '*.github.com', 'gitlab.com']))
+  expect(sandbox.network.allowedDomains).toEqual(expect.arrayContaining(['registry.npmjs.org', 'pypi.org']))
+})
