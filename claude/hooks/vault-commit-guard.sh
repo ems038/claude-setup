@@ -64,6 +64,9 @@ while i < len(tokens):
 PY
 dir=$(CMD="$cmd" CWD="$cwd" python3 -c "$PARSER")
 [ -n "$dir" ] || exit 0
+# Agent sessions commit on their own worktree-* branch; the vault entry belongs to the manager's
+# integration commit.
+case "$(git -C "$dir" branch --show-current 2>/dev/null)" in worktree-*) exit 0 ;; esac
 
 doctor=$(command -v vault-doctor || echo "$HOME/projects/claude-setup/scripts/vault-doctor")
 vault=$(python3 "$doctor" --path "$dir" 2>/dev/null | jq -r '.vault // empty' 2>/dev/null)
