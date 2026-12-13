@@ -139,3 +139,15 @@ test('a failed merge restores the original branch and a failed commit leaves not
   expect((await mergeAgent([second.name], second.root, second.deps)).code).toBe(1)
   expect(git(second.root, 'status', '--porcelain', '--untracked-files=no')).toBe('')
 })
+
+test('after a successful squash the session is removed even though its branch commits were never pushed', async () => {
+  const { root, wt, name, calls } = setup()
+  writeFileSync(join(wt, 'b.txt'), 'x\n')
+  const deps: MergeDeps = { runClaude: async (args) => {
+    calls.push(args)
+    if (args[0] === 'rm' && args.length === 2) return { code: 0, stdout: 'kept 1234abcd — its worktree is still at …\n  discard the worktree and its commits: claude rm 1234abcd --discard-unpushed ae534939c5bc@539ad8b5\n', stderr: '' }
+    return { code: 0, stdout: '', stderr: '' }
+  } }
+  expect((await mergeAgent([name], root, deps)).code).toBe(0)
+  expect(calls).toContainEqual(['rm', '1234abcd', '--discard-unpushed', 'ae534939c5bc@539ad8b5'])
+})

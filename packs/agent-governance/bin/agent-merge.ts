@@ -75,7 +75,12 @@ async function mergeInner(argv: string[], root: string, deps: MergeDeps): Promis
     git(root, 'reset', '-q', '--hard', 'HEAD') // leave nothing half-staged
     return { code: 1, out: `commit failed: ${commit.out}` }
   }
-  await deps.runClaude(['rm', shortId(rec.sessionId)], root)
+  // The squash commit now holds every change, so the branch's own (never pushed) commits may go;
+  // `claude rm` asks for that with a one-time token.
+  const id = shortId(rec.sessionId)
+  const rm = await deps.runClaude(['rm', id], root)
+  const token = `${rm.stdout}\n${rm.stderr}`.match(/--discard-unpushed (\S+)/)?.[1]
+  if (token) await deps.runClaude(['rm', id, '--discard-unpushed', token], root)
   updateSession(root, name, { status: 'merged' })
   return { code: 0, out: `${name} merged into ${git(root, 'branch', '--show-current').out}` }
 }
