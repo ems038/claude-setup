@@ -1,0 +1,91 @@
+#!/usr/bin/env bun
+// agent-board [--json | --counts] [--watch <seconds>]
+// Structured overview of the agent sessions of this project: run state + `claude agents` + meter.
+// With --watch inside tmux it also opens an attach pane for agents that are blocked or waiting
+// (agent sessions run outside tmux, so their own hooks cannot).
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { METER_DIR, readMeter } from './lib/meter.ts'
+import { MAX_ROUNDS, readState, TOKENS_PER_POINT, type SessionRecord } from './lib/state.ts'
+
+export type BoardRow = {
+  name: string; role: string; task: string; sessionId: string; state: string; waitingFor: string | null; round: number
+  spSpent: number | null; spTotal: number; status: SessionRecord['status']; branch: string; lastReport: string | null; interventions: number
+}
+type AgentRow = { id?: string; sessionId?: string; state?: string | null; waitingFor?: string | null }
+
+const MAX_PANES = 3
+const LIVE = new Set(['running', 'paused'])
+
+function lastReport(worktree: string): string | null {
+  const report = join(worktree, '.claude/agent-report.json')
+  const question = join(worktree, '.claude/agent-question.md')
+  try {
+    if (existsSync(question)) return `Q: ${readFileSync(question, 'utf8').trim().split('\n')[0]}`
+    if (existsSync(report)) return String(JSON.parse(readFileSync(report, 'utf8')).summary ?? '').split('\n')[0] || null
+  } catch { /* unreadable report: show nothing */ }
+  return null
+}
+
+export function boardRows(root: string, agents: AgentRow[], meterDir: string): BoardRow[] {
+  return Object.values(readState(root).sessions).map((rec) => {
+    const agent = agents.find((a) => a.sessionId === rec.sessionId || a.id === rec.sessionId.slice(0, 8))
+    const meter = readMeter(meterDir, rec.sessionId)
+    return {
+      name: rec.name, role: rec.role, task: rec.task, sessionId: rec.sessionId,
+      state: agent?.state ?? '-', waitingFor: agent?.waitingFor ?? null, round: rec.round,
+      spSpent: meter ? Math.round((meter.tokens / TOKENS_PER_POINT) * 10) / 10 : null, spTotal: rec.storyPoints,
+      status: !agent && LIVE.has(rec.status) ? 'lost' : rec.status, branch: rec.branch,
+      lastReport: lastReport(rec.worktree), interventions: rec.ownerInterventions,
+    }
+  })
+}
+
+const cell = (s: string, w: number) => (s.length > w ? s.slice(0, w - 1) + '…' : s.padEnd(w))
+
+export function renderTable(rows: BoardRow[]): string {
+  const line = (n: string, st: string, r: string, sp: string, status: string, rep: string) =>
+    `${cell(n, 24)} ${cell(st, 8)} ${cell(r, 3)} ${cell(sp, 9)} ${cell(status, 8)} ${cell(rep, 22)}`.trimEnd()
+  return [line('agent', 'state', 'rnd', 'SP', 'status', 'last report'),
+    ...rows.map((r) => line(r.name, r.waitingFor ? `wait:${r.waitingFor}` : r.state, `${r.round}/${MAX_ROUNDS}`,
+      `${r.spSpent ?? '?'}/${r.spTotal}`, r.status, r.lastReport ?? ''))].join('\n')
+}
+
+export function counts(rows: BoardRow[]): string {
+  const n = (s: string) => rows.filter((r) => r.state === s).length
+  return `W${n('working')} B${n('blocked')} D${n('done')}`
+}
+
+export function attentionPanes(rows: BoardRow[], tmux: (args: string[]) => string): void {
+  const open = tmux(['list-panes', '-a', '-F', '#{pane_title}']).split('\n').filter((t) => t.startsWith('agent:'))
+  let free = MAX_PANES - open.length
+  for (const r of rows) {
+    if (free <= 0) return
+    if (r.status !== 'running' || !(r.state === 'blocked' || r.waitingFor) || open.includes(`agent:${r.name}`)) continue
+    const pane = tmux(['split-window', '-v', '-l', '20', '-P', '-F', '#{pane_id}', `claude attach ${r.sessionId.slice(0, 8)}`]).trim()
+    if (pane) tmux(['select-pane', '-t', pane, '-T', `agent:${r.name}`])
+    free--
+  }
+}
+
+function listAgents(root: string): AgentRow[] {
+  const p = Bun.spawnSync(['claude', 'agents', '--json', '--cwd', root])
+  try { return JSON.parse(p.stdout.toString() || '[]') } catch { return [] }
+}
+
+if (import.meta.main) {
+  const argv = process.argv.slice(2)
+  const root = (await Bun.$`git rev-parse --show-toplevel`.quiet().nothrow().text()).trim() || process.cwd()
+  const watch = argv.includes('--watch') ? Number(argv[argv.indexOf('--watch') + 1] ?? 3) : 0
+  const tmux = (args: string[]) => Bun.spawnSync(['tmux', ...args]).stdout.toString()
+  const once = () => {
+    const rows = boardRows(root, listAgents(root), METER_DIR)
+    if (argv.includes('--json')) return console.log(JSON.stringify(rows))
+    if (argv.includes('--counts')) return console.log(counts(rows))
+    if (watch) process.stdout.write('\x1b[2J\x1b[H')
+    console.log(renderTable(rows))
+    if (watch && process.env.TMUX) attentionPanes(rows, tmux)
+  }
+  once()
+  if (watch) setInterval(once, watch * 1000)
+}

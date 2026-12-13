@@ -1,0 +1,61 @@
+import { expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { attentionPanes, boardRows, counts, renderTable, type BoardRow } from '../../bin/agent-board.ts'
+import { writeState } from '../../bin/lib/state.ts'
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), 'board-'))
+  const meters = join(root, 'meters')
+  mkdirSync(meters)
+  const rec = (name: string, sessionId: string, status: 'running' | 'merged' = 'running') => ({
+    name, role: name.split('-')[0], task: name.split('-').at(-1)!, sessionId, worktree: join(root, '.claude/worktrees', name),
+    branch: `worktree-${name}`, storyPoints: 2, round: 1, status, ownerInterventions: 1, allowedPaths: ['src/'], startedAt: 'x',
+  })
+  writeState(root, { run: 'r', sessions: {
+    'implementer-parser-with-a-very-long-task-name': rec('implementer-parser-with-a-very-long-task-name', 'aaaaaaaa-1'),
+    'code-reviewer-p1': rec('code-reviewer-p1', 'bbbbbbbb-2'),
+    'mechanic-old': rec('mechanic-old', 'cccccccc-3', 'merged'),
+  } })
+  writeFileSync(join(meters, 'aaaaaaaa-1.json'), JSON.stringify({ sessionId: 'aaaaaaaa-1', byType: {}, tokens: 300_000, costUsd: 0, updatedAt: 'x' }))
+  const wt = join(root, '.claude/worktrees/implementer-parser-with-a-very-long-task-name/.claude')
+  mkdirSync(wt, { recursive: true })
+  writeFileSync(join(wt, 'agent-report.json'), JSON.stringify({ status: 'done', summary: 'parser done, 12 tests green and a very long tail that must be cut off at the edge' }))
+  const agents = [{ id: 'aaaaaaaa', sessionId: 'aaaaaaaa-1', state: 'done', waitingFor: null }]
+  return { root, meters, agents }
+}
+
+test('joins run state, claude agents and meters into rows', () => {
+  const { root, meters, agents } = setup()
+  const rows = boardRows(root, agents, meters)
+  const impl = rows.find((r) => r.name.startsWith('implementer'))!
+  expect(impl).toMatchObject({ role: 'implementer', state: 'done', round: 1, spSpent: 1.2, spTotal: 2, status: 'running', interventions: 1 })
+  expect(impl.lastReport?.startsWith('parser done')).toBe(true)
+  const rev = rows.find((r) => r.name === 'code-reviewer-p1')!
+  expect(rev.status).toBe('lost')
+  expect(rev.spSpent).toBeNull()
+  expect(rows.find((r) => r.name === 'mechanic-old')!.status).toBe('merged')
+})
+
+test('the table fits 80 columns and shows unknown spend as ?', () => {
+  const { root, meters, agents } = setup()
+  const lines = renderTable(boardRows(root, agents, meters)).split('\n')
+  for (const l of lines) expect(l.length).toBeLessThanOrEqual(80)
+  expect(lines.find((l) => l.startsWith('code-reviewer-p1'))).toContain('?/2')
+})
+
+test('counts summarise working, blocked and done for the status line', () => {
+  const rows = [{ state: 'working' }, { state: 'blocked' }, { state: 'done' }, { state: 'working' }] as BoardRow[]
+  expect(counts(rows)).toBe('W2 B1 D1')
+})
+
+test('attention panes open for blocked or waiting agents, at most 3 and never twice', () => {
+  const calls: string[][] = []
+  const tmux = (args: string[]) => { calls.push(args); return args[0] === 'list-panes' ? 'agent:code-reviewer-p1\nmanager\n' : '%9' }
+  const row = (name: string, state: string, waitingFor: string | null = null) => ({ name, state, waitingFor, status: 'running', sessionId: `${name}-id` }) as BoardRow & { sessionId: string }
+  attentionPanes([row('a1', 'blocked'), row('code-reviewer-p1', 'blocked'), row('a2', 'working', 'permission'), row('a3', 'done')], tmux)
+  const splits = calls.filter((c) => c[0] === 'split-window')
+  expect(splits).toHaveLength(2)
+  expect(splits[0].at(-1)).toBe('claude attach a1-id'.slice(0, 'claude attach '.length + 8))
+})

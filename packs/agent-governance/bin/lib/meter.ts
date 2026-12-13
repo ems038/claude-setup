@@ -2,8 +2,11 @@
 // (<dir>/<sessionId>.json) and serves them on 127.0.0.1 only. Delta exports add up; cumulative
 // exports (aggregationTemporality 2) keep the latest value per token type.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { TOKENS_PER_POINT } from './state.ts'
+
+export const METER_DIR = join(homedir(), '.claude', 'agent-meter')
 
 export type MeterFile = { sessionId: string; byType: Record<string, number>; tokens: number; costUsd: number; updatedAt: string }
 type Point = { sessionId: string; metric: 'tokens' | 'cost'; type: string; value: number; cumulative: boolean }

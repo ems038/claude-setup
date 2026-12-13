@@ -7,9 +7,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { enforceAll } from './agent-enforce.ts'
 import { runClaude } from './agent-spawn.ts'
-import { forward, readMeter, startMeter } from './lib/meter.ts'
-
-export const METER_DIR = join(homedir(), '.claude', 'agent-meter')
+import { forward, METER_DIR, readMeter, startMeter } from './lib/meter.ts'
 
 function flag(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(name)
