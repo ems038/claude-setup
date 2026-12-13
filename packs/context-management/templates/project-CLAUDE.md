@@ -4,7 +4,7 @@
 
 ## Navigace
 
-- `vault/_index.md` — repo paměť (MOC); schéma a pravidla vaultu ve `vault/CLAUDE.md`
+- `{{vault}}/_index.md` — paměť projektu (MOC); schéma a pravidla ve `{{vault}}/CLAUDE.md`
   (`raw/` záznam, `wiki/` overview + architecture + decisions (ADR) + gaps, `output/` výstupy)
 - `TODO.md` — tracker úkolů (stav čti odsud, ne z paměti)
 - {{další klíčové soubory / složky projektu}}
@@ -24,7 +24,7 @@
 - **Definition of Done:** implementace + testy → phase gate (code-simplifier → review panel
   code-reviewer, security-reviewer, test-analyst → verify s výstupem) → Matej akceptuje →
   jeden commit za běh + vault update.
-- **Paměť:** repo vault má kanonický layout (`claude-setup/packs/context-management/repo-vault.md`),
+- **Paměť:** projektový vault (v2; cestu ukáže `vault-doctor --path`) má kanonický layout (`claude-setup/packs/context-management/repo-vault.md`),
   vytváří ho jen `vault-scaffold` / `/new-project`. Každý zápis = index složky + `Recent`
   v `vault/_index.md` + záznam v `vault/log.md`. Rozhodnutí → `vault/wiki/decisions/ADR-NNN-*.md`
   (šablona `vault/_templates/decision-record.md`), otevřené otázky → `vault/wiki/gaps/`.

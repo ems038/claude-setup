@@ -1,69 +1,47 @@
 #!/usr/bin/env python3
 """vault-scaffold <repo-path> [--project NAME]
 
-Creates the missing folders and files of the canonical repo vault (<repo>/vault/) from
-packs/context-management/templates/repo-vault/. Existing files are never changed. Prints one
-CREATED line per new path, or "OK nothing to create". Exit codes: 0 ok, 1 unsafe target,
+Creates the missing folders and files of the project's vault (v2: central or <repo>/vault/) from
+packs/context-management/templates/repo-vault/. Existing files are never changed (the one
+exception: the projects index line below). Prints one
+CREATED line per new path, or "OK nothing to create". In sync mode it also lists the
+project once in <root>/projects/_index.md (newest first). Exit codes: 0 ok, 1 unsafe target,
 2 usage or I/O error. Spec: packs/context-management/repo-vault.md. Python 3 stdlib only.
 """
 import argparse
-import datetime
 import sys
 from pathlib import Path
 
-TEMPLATES = (Path(__file__).resolve().parent.parent
-             / "packs" / "context-management" / "templates" / "repo-vault")
-NOTE_TEMPLATES = "_templates"  # copied verbatim: their placeholders are filled per note later
-IGNORED_NAMES = {".DS_Store"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vaultlib  # noqa: E402
 
 
 class VaultError(Exception):
     """Raised when a vault cannot be scaffolded safely."""
 
 
-def template_files():
-    """Template files as POSIX paths relative to the template root, sorted."""
-    if not TEMPLATES.is_dir():
-        raise VaultError("template folder missing: {}".format(TEMPLATES))
-    return [p.relative_to(TEMPLATES).as_posix() for p in sorted(TEMPLATES.rglob("*"))
-            if p.is_file() and p.name not in IGNORED_NAMES]
+def scaffold(repo, project=None, today=None, vault=None):
+    """Create missing folders and files of the vault for repo; never overwrite.
 
-
-def render(rel, project, stamp):
-    text = (TEMPLATES / rel).read_text(encoding="utf-8")
-    if rel.split("/", 1)[0] == NOTE_TEMPLATES:
-        return text
-    return text.replace("{{project}}", project).replace("{{date}}", stamp)
-
-
-def scaffold(repo, project=None, today=None):
-    """Create missing folders and files only; never overwrite. Returns what was created."""
+    The target is --vault, else the v2 resolution (central vault in sync mode, <repo>/vault in
+    repo mode or when a local vault already exists); outside the workspace it is <repo>/vault.
+    """
     repo = repo.expanduser().resolve()
     if not repo.is_dir():
         raise VaultError("{} is not an existing folder".format(repo))
-    vault = repo / "vault"
+    if vault is None:
+        res = vaultlib.resolve(repo)
+        if res.get("error"):
+            raise VaultError(res["error"])
+        vault = Path(res["vault"]) if res["project"] else repo / "vault"
+        project = project or res["project"] or repo.name
+    vault = Path(vault).expanduser().resolve()
     if vault.exists() and not vault.is_dir():
         raise VaultError("{} exists and is not a folder".format(vault))
-    project = project or repo.name
-    stamp = (today or datetime.date.today()).isoformat()
-    files = template_files()
-    created = []
-    if not vault.exists():
-        vault.mkdir()
-        created.append(vault)
-    for rel in files:
-        dest = vault / rel
-        for parent in reversed(dest.relative_to(vault).parents):
-            folder = vault / parent
-            if not folder.exists():
-                folder.mkdir()
-                created.append(folder)
-        if dest.exists():
-            continue
-        with open(str(dest), "x", encoding="utf-8") as handle:
-            handle.write(render(rel, project, stamp))
-        created.append(dest)
-    return created
+    try:
+        return vaultlib.scaffold_vault(vault, project or repo.name, today)
+    except FileNotFoundError as exc:
+        raise VaultError(str(exc))
 
 
 class Parser(argparse.ArgumentParser):
@@ -76,10 +54,11 @@ class Parser(argparse.ArgumentParser):
 def main(argv):
     parser = Parser(prog="vault-scaffold", description="Scaffold the canonical repo vault.")
     parser.add_argument("repo", help="repository root; the vault goes to <repo>/vault/")
-    parser.add_argument("--project", help="project name for templates (default: repo folder name)")
+    parser.add_argument("--project", help="project name for templates (default: resolved name)")
+    parser.add_argument("--vault", help="explicit vault folder (default: v2 resolution)")
     args = parser.parse_args(argv)
     try:
-        created = scaffold(Path(args.repo), args.project)
+        created = scaffold(Path(args.repo), args.project, vault=args.vault)
     except VaultError as exc:
         print("ERROR {}".format(exc), file=sys.stderr)
         return 1
@@ -87,7 +66,7 @@ def main(argv):
         print("ERROR {}".format(exc), file=sys.stderr)
         return 2
     if not created:
-        print("OK nothing to create in {}".format(Path(args.repo).expanduser().resolve() / "vault"))
+        print("OK nothing to create")
     for path in created:
         print("CREATED {}".format(path))
     return 0

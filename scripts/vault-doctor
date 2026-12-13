@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""vault-doctor [DIR ...] [--all] [--path] [--fix]
+
+Checks a project's vault against the v2 spec (docs/superpowers/specs/2026-12-13-vault-v2-design.md).
+  DIR (default .)  check the project DIR belongs to; one line per finding, "OK <project>" if clean
+  --path           print the resolution (project, vault, mode, ...) as JSON instead of checking
+  --all            one row per project under projects_root (workspace overview)
+  --fix            create missing required files and folder _index.md files; never overwrites
+Exit: 0 clean (WARN/INFO allowed), 1 at least one ERROR, 2 usage error.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vaultlib  # noqa: E402
+
+
+def one(path, fix):
+    res = vaultlib.resolve(path)
+    if not res["project"] and not res.get("error"):
+        print("OK no project here ({})".format(res["source"] or "outside workspace"))
+        return 0
+    if fix and not res.get("error"):
+        created = vaultlib.scaffold_vault(res["vault"], res["project"]) if not res["not_migrated"] else []
+        created += vaultlib.write_missing_indexes(res["vault"]) if Path(res["vault"]).is_dir() else []
+        for p in created:
+            print("CREATED {}".format(p))
+    findings = vaultlib.check(res)
+    for level, msg in findings:
+        print("{} {}: {}".format(level, res["project"] or res["dir"], msg))
+    if not any(level != "INFO" for level, _ in findings):
+        print("OK {} ({})".format(res["project"], res["vault"]))
+    return 1 if any(level == "ERROR" for level, _ in findings) else 0
+
+
+def overview():
+    cfg = vaultlib.load_config()
+    seen, rows = set(), []
+    for folder in vaultlib.candidate_projects(cfg["projects_root"]):
+        res = vaultlib.resolve(folder, cfg)
+        key = res["vault"] or res.get("error")
+        if not (res["project"] or res.get("error")) or key in seen:
+            continue
+        seen.add(key)
+        findings = [f for f in vaultlib.check(res) if f[0] != "INFO"]
+        where = "local:" + res["exception"] if res["exception"] else (
+            "error" if not res["vault"] else
+            "repo-vault" if res["not_migrated"] else "central")
+        top = findings[0][1] if findings else "ok"
+        rows.append("{:<22} {:<28} {:>2} {}".format((res["project"] or folder.name)[:22], where[:28], len(findings),
+                                                    top[:110]))
+    print("vault mode: {} (root {})".format(cfg["mode"], cfg["root"]))
+    print("{:<22} {:<28} {:>2} {}".format("project", "vault", "#", "first finding"))
+    print("\n".join(rows))
+    return 0
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="vault-doctor")
+    parser.add_argument("dirs", nargs="*", default=["."])
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--path", action="store_true")
+    parser.add_argument("--fix", action="store_true")
+    args = parser.parse_args(argv)
+    if args.all:
+        return overview()
+    if args.path:
+        print(json.dumps([vaultlib.resolve(d) for d in args.dirs] if len(args.dirs) > 1
+                         else vaultlib.resolve(args.dirs[0])))
+        return 0
+    return max(one(d, args.fix) for d in args.dirs)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,33 +1,46 @@
 #!/usr/bin/env bash
-# SessionStart: load persistent memory into context — global vault hot, repo vault index, last snapshot.
+# SessionStart: load memory — global hot.md, the project's vault index (vault v2 resolution) and
+# vault-doctor findings; in the workspace root a one-row-per-project overview instead.
+# Output is hard-capped at 9 000 bytes: above Claude Code's 10 000-char hook limit only a 2 KB
+# preview reaches the model. Never inject transcripts (they leaked other sessions' data).
 input=$(cat)
 cwd=$(printf '%s' "$input" | jq -r '.cwd // "."')
+doctor=$(command -v vault-doctor || echo "$HOME/projects/claude-setup/scripts/vault-doctor")
+cfg="${CLAUDE_VAULT_CONFIG:-$HOME/.config/claude-vault/config.json}"
+root=$(jq -r '.root // empty' "$cfg" 2>/dev/null)
+root="${root:-$HOME/vault}"
+root="${root/#\~/$HOME}"
 out=""
 
-if [ -f "$HOME/vault/wiki/hot.md" ]; then
-  out="${out}
-### ~/vault/wiki/hot.md (read first)
-$(head -c 4000 "$HOME/vault/wiki/hot.md")
-"
-fi
-# Canonical repo vault master index is vault/_index.md; vault/index.md is the legacy name.
-for idx in "$cwd/vault/_index.md" "$cwd/vault/index.md"; do
-  [ -f "$idx" ] || continue
-  out="${out}
-### repo vault index — $idx
-$(head -c 4000 "$idx")
-"
-  break
-done
-if [ -f "$HOME/.claude/context-snapshots/latest.md" ]; then
-  out="${out}
-### last pre-compact snapshot
-$(head -n 30 "$HOME/.claude/context-snapshots/latest.md")
+if [ -f "$root/wiki/hot.md" ]; then
+  out+="### $root/wiki/hot.md (read first)
+$(head -c 2500 "$root/wiki/hot.md")
 "
 fi
 
-# Nothing to load -> stay silent.
+res=$(python3 "$doctor" --path "$cwd" 2>/dev/null)
+vault=$(printf '%s' "$res" | jq -r '.vault // empty' 2>/dev/null)
+source=$(printf '%s' "$res" | jq -r '.source // empty' 2>/dev/null)
+if [ -n "$vault" ]; then
+  for idx in "$vault/_index.md" "$vault/index.md"; do
+    [ -f "$idx" ] || continue
+    out+="
+### project vault index — $idx
+$(head -c 3000 "$idx")
+"
+    break
+  done
+  out+="
+### vault-doctor
+$(python3 "$doctor" "$cwd" 2>/dev/null | head -c 1200)
+"
+elif [ "$source" = "workspace" ]; then
+  out+="
+### workspace overview (vault-doctor --all)
+$(python3 "$doctor" --all 2>/dev/null | head -c 3500)
+"
+fi
+
 [ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ] && exit 0
-
-printf '%s' "$out" | jq -Rs '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:.}}'
+printf '%s' "$out" | head -c 9000 | jq -Rs '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:.}}'
 exit 0

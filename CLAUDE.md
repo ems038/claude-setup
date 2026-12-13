@@ -21,7 +21,7 @@ list first if the user wants to review it.
 Ask: **standard Claude Code**, or the **power architecture**?
 
 - `profiles/standard.md` — clean Claude Code, minimal rules.
-- `profiles/power.md` — Obsidian-for-Claude (global + repo vaults), graphify,
+- `profiles/power.md` — Obsidian-for-Claude (project vaults, sync or repo mode), graphify,
   caveman mode, memory indexes, Definition-of-Done pipeline, TDD contract,
   enforcement hooks.
 
@@ -97,13 +97,15 @@ validate instead that no `defaultMode` is persisted and the hook emits no banner
 Catalog with descriptions and keys: `mcps/README.md`. Offer a multiselect
 (all/none/individually) for standalone MCPs. **Module MCPs come with their
 module** — don't ask per item:
-- Obsidian/Power module → `obsidian-vault`.
+- Obsidian/Power module → none (vault access is plain Read/Grep + `vault-doctor`).
 - Academic module → `semantic-scholar`, `research-hub`, `notebooklm`.
 Inform the user these are included; only change on request.
 
 Merge the chosen servers from `mcps/mcp-servers.json` into `~/.claude.json`
-(jq, preserve existing content). **Replace `~` paths in args (obsidian-vault,
-research-hub) with the user's absolute path** — MCP servers don't expand the
+(jq, preserve existing content), **user scope only for servers used everywhere**; add
+project-specific ones with `claude mcp add-json -s local …` inside the project (local scope
+is keyed by the git root). Pin versions (no `@latest`, no unpinned git HEAD). **Replace `~`
+paths in args (research-hub) with the user's absolute path** — MCP servers don't expand the
 tilde. At the end, list which `REPLACE_ME` keys the user must fill in and where.
 
 ## Step 4 — personalization
@@ -143,13 +145,14 @@ Install the enforcement + memory hooks: copy `claude/hooks/` → `~/.claude/hook
 (chmod +x), then wire them into `~/.claude/settings.json` (append to any existing
 hook arrays, don't replace):
 - `git-secret-scan.sh` → PreToolUse (matcher `Bash`)
-- `vault-commit-reminder.sh` → PostToolUse (matcher `Bash`)
+- `vault-commit-guard.sh` → PreToolUse (matcher `Bash`)
 - `pre-compact-snapshot.sh` → PreCompact
 - `session-load.sh` → SessionStart
-- `session-persist.sh` → SessionEnd
 
-These enforce: no secrets pushed, commit=vault-update reminder, pre-compact state
-preservation, and session memory load/save. Explain what each does.
+These enforce: no secrets pushed, commit = vault update (blocking; `NO-VAULT` escape),
+pre-compact reminder, and memory load at session start (hard-capped below the 10 000-char
+hook limit). Also link `scripts/vault-scaffold` and `scripts/vault-doctor` into
+`~/.local/bin`. Explain what each does.
 
 ## Step 5 — LaTeX (optional module)
 
@@ -173,9 +176,19 @@ Only deviate from the bundle if the user explicitly asks to change something.
 
 ## Step 7 — context management (power profile only)
 
-Per `packs/context-management/`: offer to create the global vault (`~/vault`,
-claude-obsidian plugin → "set up wiki"), explain repo vaults and graphify. If the
-user wants it, add the memory rules from `profiles/power.md` § Memory to their CLAUDE.md.
+Per `packs/context-management/` (spec `repo-vault.md`). Ask (AskUserQuestion): **"Do you
+have (or will you buy) Obsidian Sync?"**
+- **Yes → sync mode:** one Obsidian vault `~/vault` with `projects/<project>/` per project,
+  synced to every device. Write `~/.config/claude-vault/config.json`
+  `{"mode": "sync", "root": "~/vault", "projects_root": "~/projects"}`, create `~/vault`
+  (claude-obsidian "set up wiki"), `git init` it on this machine only, and tell the user to
+  open `~/vault` in Obsidian and connect Sync there.
+- **No → repo mode:** each project's vault is `<repo>/vault/`, committed with the code.
+  Write the same file with `"mode": "repo"`; the global `~/vault` stays for cross-project notes.
+Ask which projects hold data that must never be synced (client NDA, employer, personal
+finance) and write `<project>/.claude/vault.json` `{"path": "vault", "reason": "…"}` for each.
+Then run `vault-doctor --all` and offer `vault-scaffold` for projects without a vault.
+Explain graphify. Add the memory rules from `profiles/power.md` § Memory to their CLAUDE.md.
 
 ## Step 7b — agent governance (power profile; recommended for anyone using subagents)
 

@@ -36,7 +36,7 @@ Claude Code doesn't remember between sessions. This setup solves that with three
    path at your vault
 4. In projects: run `/new-project` (or just `vault-scaffold <repo>`, symlinked
    from `scripts/vault-scaffold` to `~/.local/bin/`) — it creates the canonical
-   repo vault from `templates/repo-vault/` (spec: `repo-vault.md`); never create
+   project vault from `templates/repo-vault/` (spec: `repo-vault.md`, v2 modes); never create
    it by hand. Commit it with the code
 
 ## Daily workflow

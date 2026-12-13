@@ -23,7 +23,7 @@ following `CLAUDE.md` (root) — profile, plugins, MCP, personalization, modules
             4c. accuracy hooks: install ~/.claude/hooks + wire settings.json
             5. LATEX module? (install + rules)
             6. ACADEMIC module? (tone + PRISMA + thesis + academic MCPs, as one bundle)
-            7. context management (power): vault ~/vault + repo vaults
+            7. context management (power): project vaults (sync or repo mode)
             8. summary + verification
 ```
 
@@ -35,7 +35,7 @@ to change something.
 
 | Module | What installs with it |
 |---|---|
-| **Obsidian / Power** | plugins: claude-obsidian, graphify, caveman (intensity asked, persisted always-on) · MCP: obsidian-vault · `~/vault` skeleton · memory + graphify rules |
+| **Obsidian / Power** | plugins: claude-obsidian, graphify, caveman (intensity asked, persisted always-on) · `~/vault` skeleton · memory + graphify rules |
 | **Academic** | rules (academic tone, ISO 690, Q1/Q2) + PRISMA 2020 + thesis-structure · MCP: semantic-scholar, research-hub, notebooklm |
 | **LaTeX** | MacTeX (or texlive) toolchain + `.tex` working rules |
 
@@ -56,7 +56,7 @@ to change something.
 | `packs/context-management/` | obsidian.md (vault structure) + graphify.md |
 | `packs/agent-governance/` | rules.md (constitution), agents/ (roles), workflows/phase-run.js, plugins/agent-governor (mod: guards, story points, manager pauses, panes), TEAM/, install.sh + install.md |
 | `claude/` | settings.template.json, statusline.sh, hooks/, commands/, skills/ (chrome-debug, graphify) — head contract `docs/skill-authoring.md`, lint `scripts/check-skill-heads.sh` |
-| `claude/hooks/` | enforcement + memory hooks (secret-scan, vault-commit-reminder, pre-compact snapshot, session load/persist) |
+| `claude/hooks/` | enforcement + memory hooks (secret-scan, vault-commit-guard, pre-compact reminder, session-load) |
 
 ## Plugins (for interview step 2)
 
@@ -88,9 +88,9 @@ Baked into the generated CLAUDE.md and enforced by hooks:
   show test output before "done".
 - **Multi-perspective verify** for hard/critical work: parallel skeptic sub-agents
   (factual, security, consistency, redundancy) before the superpowers review.
-- **Commit = vault update**: repo changes → repo vault + index; cross-project → ~/vault.
-- **Enforcement hooks**: secret-scan blocks pushes with secrets; session load/save
-  memory persistence; pre-compact snapshot preserves the plan across compaction.
+- **Commit = vault update** (blocking guard): project changes → project vault log + index; cross-project → ~/vault/wiki.
+- **Enforcement hooks**: secret-scan blocks pushes with secrets; vault-commit-guard blocks
+  commits without a vault log entry; session-load loads memory (capped); pre-compact reminder.
 - **Progress visibility**: downloads/long jobs stream live progress; never buffer
   through tail.
 

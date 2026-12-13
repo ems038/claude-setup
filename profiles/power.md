@@ -7,29 +7,29 @@ answers) are generated into `~/.claude/CLAUDE.md`.
 
 ## Memory — vault architecture
 
-Two layers of memory, both mandatory to maintain:
+Two layers of memory, both mandatory to maintain (spec: `packs/context-management/repo-vault.md`):
 
-1. **Global vault `~/vault`** (claude-obsidian plugin) — cross-project
-   knowledge. Structure: `wiki/hot.md` (read FIRST, ~500 words),
-   `wiki/index.md` (catalog), `wiki/log.md` (append-only, newest on top).
-2. **Repo vault `<repo>/vault/`** — project memory (architecture, decisions,
-   gaps), versioned with the repo. Every repeatedly-touched project should have one.
-   **One canonical layout for every project** (`packs/context-management/repo-vault.md`):
-   `CLAUDE.md` (schema), `_index.md` (master MOC), `log.md`, `_templates/`, `raw/`,
-   `wiki/` (overview, architecture, decisions, gaps), `output/`, each folder with `_index.md`.
-   Created only via `vault-scaffold <repo>` or `/new-project`, never by hand.
+1. **Global knowledge `~/vault/wiki/`** (claude-obsidian plugin) — cross-project
+   knowledge: `wiki/hot.md` (read FIRST, ~500 words), `wiki/index.md` (catalog),
+   `wiki/log.md` (append-only, newest on top).
+2. **Project vault** — project memory (architecture, decisions, gaps). Mode chosen at setup:
+   **sync** (Obsidian Sync) → `~/vault/projects/<project>/`; **repo** → `<repo>/vault/`,
+   committed with the code. Same layout in both: `CLAUDE.md` (schema), `_index.md` (master
+   MOC), `log.md`, `_templates/`, `raw/`, `wiki/` (overview, architecture, decisions, gaps),
+   `output/`, an `_index.md` in every note folder. Created only via `vault-scaffold` or
+   `/new-project`; checked by `vault-doctor`. Confidential projects declare a local vault in
+   `.claude/vault.json`.
 
 ### Memory update rules
 
 - New cross-project insight → global vault (`/save`).
-- Project decision/architecture → repo vault, committed with the code.
-- **Commit = vault update (mandatory):** every `git commit` must have a matching
-  memory update. Repo-specific changes → `<repo>/vault/` + its index + the
-  navigation index in the repo's CLAUDE.md. Cross-project changes → global
-  `~/vault` (`/save`) + `wiki/index.md`. A commit without the corresponding
-  vault/index update is incomplete (the `vault-commit-reminder` hook nudges this).
+- Project decision/architecture → project vault (`vault-doctor --path` shows where).
+- **Commit = vault update (enforced):** every `git commit` needs a `log.md` entry in the
+  project vault (+ the note, its folder `_index.md`, master Recent). The
+  `vault-commit-guard` hook blocks the commit otherwise; `NO-VAULT` in the message is the
+  explicit escape for commits with nothing worth recording.
 - **Indexes are mandatory:** after every write, update `wiki/index.md` (global)
-  or, in a repo vault, the folder `_index.md` + the master `_index.md` Recent list
+  or, in a project vault, the folder `_index.md` + the master `_index.md` Recent list
   + a `log.md` entry on top.
 - Never rely on conversation memory — verify against the vault and primary
   sources (source-of-truth hierarchy: vault → primary documents → docs).
@@ -144,14 +144,13 @@ Deterministic hooks turn advisory rules into guaranteed ones (see `claude/hooks/
 
 - `git-secret-scan` (PreToolUse/Bash) — blocks `git push` if the outgoing diff
   contains likely secrets.
-- `vault-commit-reminder` (PostToolUse/Bash) — after `git commit`, injects the
-  commit=vault-update + Definition-of-Done reminder.
-- `pre-compact-snapshot` (PreCompact) — snapshots the transcript and preserves the
-  active plan/decisions across auto-compaction.
-- `session-load` (SessionStart) — loads `~/vault/wiki/hot.md` + the repo vault
-  index (`vault/_index.md`, legacy `vault/index.md`) + the last snapshot into context.
-- `session-persist` (SessionEnd) — prepends a session marker to the vault log and
-  queues `~/.claude/learn-queue.md` for pattern extraction (continuous learning).
+- `vault-commit-guard` (PreToolUse/Bash) — blocks `git commit` when the project vault's
+  `log.md` was not updated (escape: `NO-VAULT`).
+- `pre-compact-snapshot` (PreCompact) — reminds what must survive compaction (no
+  transcript snapshot).
+- `session-load` (SessionStart) — loads `~/vault/wiki/hot.md` + the project vault
+  `_index.md` + `vault-doctor` findings (in `~/projects`: the `--all` overview); output
+  capped at 9 000 bytes because Claude Code shows only a 2 KB preview above 10 000 chars.
 
 ## Data
 

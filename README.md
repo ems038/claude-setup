@@ -24,7 +24,7 @@ cd claude-setup
   you're only informed, not asked per item:
   - **Obsidian/Power** → claude-obsidian + graphify + caveman plugins
     (setup asks your caveman intensity — lite/full/ultra — and persists it so
-    it's on in every session), obsidian-vault MCP, and a `~/vault` skeleton.
+    it's on in every session), and a `~/vault` skeleton (project vaults: sync or repo mode).
   - **Academic** → academic tone + PRISMA 2020 research workflow + thesis
     structure, plus the semantic-scholar / research-hub / notebooklm MCPs.
   - **LaTeX** → MacTeX toolchain + `.tex` working rules.
@@ -32,7 +32,7 @@ cd claude-setup
 - **Accuracy rules** — Definition of Done (code-simplifier → superpowers review
   → done), a TDD contract, multi-perspective verify, commit=vault-update, and
   deterministic enforcement hooks (secret-scan on push, session memory
-  save/load, pre-compact snapshot).
+  load, vault-commit-guard, pre-compact reminder).
 - **Latest versions** of everything — no pins.
 
 Detailed map and flow: **[claude-setup.md](claude-setup.md)**

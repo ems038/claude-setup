@@ -1,5 +1,5 @@
 ---
-description: Set up a project with the canonical layout - repo vault via vault-scaffold, project CLAUDE.md, TODO.md, .gitignore. Never overwrites; merges and reports. Use for /new-project [path] [--project NAME].
+description: Set up a project with the canonical layout - project vault (sync or repo mode) via vault-scaffold, project CLAUDE.md, TODO.md, .gitignore. Never overwrites; merges and reports. Use for /new-project [path] [--project NAME].
 argument-hint: "[repo-path] [--project NAME]"
 ---
 
@@ -7,7 +7,7 @@ argument-hint: "[repo-path] [--project NAME]"
 
 ## About
 
-Give a project the identical baseline every project has: the canonical repo vault
+Give a project the identical baseline every project has: the project vault (v2)
 (`~/projects/claude-setup/packs/context-management/repo-vault.md`), a project `CLAUDE.md`
 from the template, a `TODO.md` and a `.gitignore`.
 **Arguments:** `$ARGUMENTS` — repo path (default: current working directory) and an optional
@@ -34,15 +34,19 @@ from the template, a `TODO.md` and a `.gitignore`.
 
 1. **Vault.** Run `vault-scaffold <repo> [--project NAME]` (installed at
    `~/.local/bin/vault-scaffold`; fallback `~/projects/claude-setup/scripts/vault-scaffold`).
+   It creates the vault where the user's mode puts it (sync: `~/vault/projects/<project>/`,
+   repo: `<repo>/vault/`; a `.claude/vault.json` marker overrides). `<vault>` below = the
+   `vault` field of `vault-doctor --path <repo>`. Ask before scaffolding a project with
+   confidential data in sync mode: it may need a local exception marker first.
    Keep its `CREATED` / `OK nothing to create` lines for the report. Exit 1 → stop and report
    the error. If a legacy layout exists (`vault/index.md`, `vault/architecture/` at the root),
    note it as a migration candidate.
 2. **Project `CLAUDE.md`.** Template:
    `~/projects/claude-setup/packs/context-management/templates/project-CLAUDE.md`
-   (sections Navigace, Postup práce (závazné), Závazné, Příkazy). Fill `{{project}}`; fill
+   (sections Navigace, Postup práce (závazné), Závazné, Příkazy). Fill `{{project}}` and `{{vault}}` (`~`-relative path); fill
    the other `{{…}}` placeholders from what the repo shows (README, package files, Makefile),
    otherwise leave a short `TODO:` in place. If `CLAUDE.md` exists: add the missing sections
-   and the missing Navigace lines (`vault/_index.md`, `TODO.md`); do not rewrite existing
+   and the missing Navigace lines (`<vault>/_index.md`, `TODO.md`); do not rewrite existing
    rules.
 3. **`TODO.md`.** If missing, create:
    ```
@@ -51,7 +55,7 @@ from the template, a `TODO.md` and a `.gitignore`.
    Stav úkolů projektu. Nové nahoru do "Otevřené"; hotové přesuň do "Hotovo" s datem.
 
    ## Otevřené
-   - [ ] Vyplnit vault/wiki/overview.md (lidé, termíny, scope, systémy)
+   - [ ] Vyplnit <vault>/wiki/overview.md (lidé, termíny, scope, systémy)
 
    ## Hotovo
    - [x] Projekt založen přes /new-project (YYYY-MM-DD)
@@ -64,7 +68,7 @@ from the template, a `TODO.md` and a `.gitignore`.
    lines only when the repo shows that stack. Never ignore `vault/`.
 5. **Vault log.** If step 1 created the vault, its `log.md` already has the scaffold entry.
    If step 2–4 changed anything, add a `## [YYYY-MM-DD] update | new-project baseline` entry on
-   top of `vault/log.md` listing the files.
+   top of `<vault>/log.md` listing the files.
 
 ## Output format
 
@@ -74,5 +78,5 @@ vault:      CREATED n paths | OK nothing to create   (+ legacy layout note if an
 CLAUDE.md:  CREATED | MERGED (sections added: …) | OK
 TODO.md:    CREATED | OK
 .gitignore: CREATED | MERGED (n lines) | OK
-Next: fill vault/wiki/overview.md and the TODO: placeholders in CLAUDE.md.
+Next: fill <vault>/wiki/overview.md and the TODO: placeholders in CLAUDE.md.
 ```

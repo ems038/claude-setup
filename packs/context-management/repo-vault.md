@@ -1,62 +1,72 @@
-# Repo vault — canonical layout (mandatory for every project)
+# Project vault — v2 (mandatory for every project)
 
-Every project vault has exactly this layout. It is created only by `scripts/vault-scaffold`
-(or `/new-project`, which runs it), never by hand, so all projects are identical by
-construction. Templates: `templates/repo-vault/`. Re-running the scaffold only adds missing
-files; existing files are never touched.
+Design and reasoning: `docs/superpowers/specs/2026-12-13-vault-v2-design.md`.
 
-```
-<repo>/vault/
-├── CLAUDE.md          # vault schema: layers, routing, index rule, log format, front matter, naming, data rules
-├── _index.md          # master MOC: "Recent" (newest first, max 10) + folder table; read by session-load
-├── log.md             # "## [YYYY-MM-DD] op | title" + bullets, newest on top
-├── _templates/        # source.md, wiki.md, decision-record.md (ADR), gap-doc.md, output.md
-├── raw/               # immutable record: sources/extracts, meeting notes, email/ticket snapshots, plans, review runs
-│   └── _index.md
-├── wiki/              # knowledge compiled from raw; `source:` front matter + wikilinks to raw notes
-│   ├── _index.md
-│   ├── overview.md    # project context: people, dates, scope, systems
-│   ├── architecture/_index.md
-│   ├── decisions/_index.md   # ADR-NNN-short-kebab.md
-│   └── gaps/_index.md        # open questions / gaps
-└── output/            # deliverables for other people; never posted anywhere by itself
-    └── _index.md
-```
+## Two modes, chosen once per user at setup
+
+`~/.config/claude-vault/config.json` → `{"mode": "sync"|"repo", "root": "~/vault", "projects_root": "~/projects"}`
+
+| mode | for whom | a project's vault |
+|---|---|---|
+| `sync` | has Obsidian Sync | `~/vault/projects/<project>/` — one Obsidian vault, synced to every device |
+| `repo` | no Sync | `<repo>/vault/` — committed with the code (shareable on GitHub) |
+
+The **inner layout is identical** in both modes:
 
 ```
-vault-scaffold <repo-path> [--project NAME]   # prints CREATED <path> ... or OK nothing to create
-                                              # exit 0 ok, 1 unsafe target, 2 usage / I/O error
+<vault>/
+├── CLAUDE.md      # schema: layers, routing, index rule, log format, front matter, naming, data
+├── _index.md      # master MOC: "Recent" (newest first, max 10) + folder table
+├── log.md         # "## [YYYY-MM-DD] op | title" + bullets, newest on top
+├── _templates/    # source, wiki, decision-record (ADR), gap-doc, output
+├── raw/           # immutable record (sources, meetings, snapshots, plans, review runs)
+├── wiki/          # compiled knowledge: overview.md, architecture/, decisions/, gaps/, topics
+└── output/        # deliverables for other people
 ```
 
-## Rules (full text in the vault's own `CLAUDE.md`)
+Every folder that holds notes has an `_index.md` (`_templates/` and `evidence/` artifact
+folders excepted). In sync mode `~/vault` also holds the global knowledge layer
+(`wiki/hot.md`, `wiki/index.md`, `wiki/log.md` — claude-obsidian) and `projects/_index.md`.
+`~/vault` is a git repo on one machine only (Obsidian Sync never syncs `.git`; no
+obsidian-git on several devices).
 
-- **raw is immutable:** never rewrite; add `## Update YYYY-MM-DD`. A replaced note gets
-  `status: superseded` + a link to its successor. Nothing is deleted.
-- **Every folder has `_index.md`** (except `_templates/`). New folder → its `_index.md` in the
-  same step + a row in the master folder table.
-- **Index rule:** a note write is incomplete without (1) the folder `_index.md` line
-  `- [[note]] — summary (YYYY-MM-DD)`, newest first; (2) the master `_index.md` Recent list;
-  (3) a `log.md` entry on top.
-- **Log:** `## [YYYY-MM-DD] op | title` + bullet lines. Ops: `scaffold`, `ingest`, `decision`,
-  `gap`, `compile`, `output`, `update`, `archive`, `lint`.
-- **Front matter** on every note except indexes and log: `type: source|wiki|decision|gap|output`,
-  `title`, `created`, `updated`, `status: draft|active|proposed|accepted|done|superseded`,
-  `tags: []`, `source: []`.
-- **Naming:** lowercase kebab-case ASCII; ADRs `ADR-NNN-short.md`; dated raw notes
+## Which vault belongs to a directory
+
+`vault-doctor --path <dir>` prints it. Order: nearest `.claude/vault.json` marker → git
+project root (linked worktrees map to the main repo) → nearest folder in `~/projects` with
+`CLAUDE.md`/`vault/`. Central folder names are kebab-case (`MyProject` → `my-project`).
+
+**Local exceptions** (data that must never be synced — client NDA, employer, personal
+finance): `<project>/.claude/vault.json` →
+`{"path": "vault", "reason": "client-confidential"}` (optional `"project"` to share one vault
+across sub-repos of one workspace). A marker with only a `reason` is local as well; a marker
+`path` may not leave the project folder or point into the synced root.
+
+## Tools (installed in `~/.local/bin`)
+
+```
+vault-scaffold <repo> [--project NAME] [--vault PATH]   # create missing layout; never overwrites
+vault-doctor [DIR...]        # findings for the project; exit 1 on ERROR
+vault-doctor --all           # one row per project (shown at session start in ~/projects)
+vault-doctor --fix [DIR]     # create missing required files + folder _index.md files
+vault-doctor --path [DIR]    # resolution as JSON
+```
+
+## Enforcement
+
+- `session-load` (SessionStart): hot.md + the project's `_index.md` + doctor findings, or the
+  workspace overview in `~/projects`; capped at 9 000 bytes (hook limit 10 000 chars).
+- `vault-commit-guard` (PreToolUse Bash): `git commit` is blocked when the project has a vault
+  and its `log.md` was not updated (staged for an in-repo vault, modified since the last
+  commit for a central one). Escape: `NO-VAULT` in the commit message.
+
+## Rules (full text in each vault's `CLAUDE.md`)
+
+- **raw is immutable:** add `## Update YYYY-MM-DD`; a replaced note gets `status: superseded`.
+- **Index rule:** a note write = folder `_index.md` line + master Recent + `log.md` entry.
+- **Front matter:** `type, title, created, updated, status, tags, source`.
+- **Naming:** English lowercase kebab-case ASCII; ADRs `ADR-NNN-short.md`; dated raw notes
   `YYYY-MM-DD-short.md`.
-- **Data:** no secrets, credentials or tokens; client-confidential data never in the vault (the
-  project `CLAUDE.md` may tighten this).
-- **Routing:** project decisions/architecture → this vault; cross-project insight → global
-  `~/vault` via `/save`; task status → `TODO.md`.
-
-## Global vault vs repo vault
-
-The global `~/vault` keeps the claude-obsidian plugin layout (`.raw/`, `wiki/hot.md`,
-`wiki/index.md`, `_templates/`, see `obsidian.md`) because the plugin owns it. Repo vaults use
-`raw/` without a dot so sources stay visible in Obsidian, and `_index.md` instead of `index.md`.
-
-## Existing vaults
-
-Legacy layouts (`vault/index.md`, `architecture/` at the vault root, …) are not migrated
-automatically; migration is decided per project. `session-load` falls back to
-`vault/index.md` until then.
+- **Data:** no secrets; confidential data only in a local-exception vault.
+- **Routing:** project decisions → project vault; cross-project insight → `~/vault/wiki` (`/save`);
+  task status → `TODO.md`.
