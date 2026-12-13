@@ -162,6 +162,9 @@ Deterministic hooks turn advisory rules into guaranteed ones (see `claude/hooks/
 
 Pack `packs/agent-governance/` (constitution: `packs/agent-governance/rules.md`).
 Summary for the global CLAUDE.md: hierarchy planner → orchestrator → manager → Matej;
-one gate and one commit per run (a run = one phase by default, or several phases when Matej says so; ≤ 10 phases per plan); agents never commit; roster roles only,
-named `<role>·<task>`; model per role; ralph-loop only on Matej's explicit command;
+one gate per run (a run = one phase by default, or several phases when Matej says so; ≤ 10 phases per plan);
+every agent is its own background session (`agent-spawn`, own worktree, bypass, supervised by
+the manager session, rounds via `agent-send` starting at 0, max 3); agents commit only to their
+own branch and never push (`agent-merge` integrates); overview `agent-tmux` / `agent-board`;
+roster roles only, named `<role>-<task>`; model per role; ralph-loop only on Matej's explicit command;
 Karpathy principles with loops bounded by rounds and the story-point budget (never by turns).

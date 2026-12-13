@@ -3,17 +3,6 @@
 # refuses symlinked workflow files.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-if [[ "${1:-}" == "--team-hooks" ]]; then
-  proj="$2"; settings="$proj/.claude/settings.json"; gate="$here/TEAM/hooks/task-gate.ts"
-  mkdir -p "$proj/.claude"; [[ -f "$settings" ]] || echo '{}' > "$settings"
-  bun -e "
-    const f = '$settings'; const s = JSON.parse(await Bun.file(f).text()); s.hooks ??= {};
-    const h = (m) => [{ hooks: [{ type: 'command', command: 'bun $gate ' + m }] }];
-    s.hooks.TaskCreated = h('created'); s.hooks.TaskCompleted = h('completed'); s.hooks.TeammateIdle = h('idle');
-    await Bun.write(f, JSON.stringify(s, null, 2));"
-  echo "team hooks installed into $settings"
-  exit 0
-fi
 target="$HOME/.claude"
 if [[ "${1:-}" == "--target" ]]; then target="$2"; custom=1; else custom=0; fi
 
@@ -21,13 +10,33 @@ mkdir -p "$target/agents" "$target/workflows"
 cp "$here"/agents/*.md "$target/agents/"
 cp "$here"/workflows/*.js "$target/workflows/"
 
+# Agent session tools on PATH (symlinks keep them current with this checkout).
+bin_dir=$([[ $custom -eq 1 ]] && echo "$target/bin" || echo "$HOME/.local/bin")
+mkdir -p "$bin_dir"
+for cli in agent-spawn agent-send agent-merge agent-board agent-tmux agent-meter; do
+  chmod +x "$here/bin/$cli.ts"
+  ln -sf "$here/bin/$cli.ts" "$bin_dir/$cli"
+done
+chmod +x "$here/hooks/agent-hook.sh"
+
 # Telemetry for agent-meter (spend per session → story points). Exporter fails silently when the
 # meter is down; the endpoint is loopback only.
 settings="$target/settings.json"
 [[ -f "$settings" ]] || echo '{}' > "$settings"
-SETTINGS="$settings" bun -e '
+SETTINGS="$settings" AGENT_HOOK="$here/hooks/agent-hook.sh" bun -e '
   const f = process.env.SETTINGS; const s = JSON.parse(await Bun.file(f).text());
   delete s.env?.OTEL_LOGS_EXPORTER;
+  const hook = process.env.AGENT_HOOK;
+  s.hooks ??= {};
+  const wire = (event, arg, matcher) => {
+    const cmd = `${hook} ${arg}`;
+    const groups = (s.hooks[event] ??= []);
+    if (!groups.some((g) => (g.hooks ?? []).some((h) => h.command === cmd)))
+      groups.push({ ...(matcher ? { matcher } : {}), hooks: [{ type: "command", command: cmd }] });
+  };
+  wire("PreToolUse", "guard", "Bash|Edit|Write|MultiEdit|NotebookEdit");
+  wire("UserPromptSubmit", "intervention");
+  wire("Notification", "attention");
   s.env = { ...(s.env ?? {}), CLAUDE_CODE_ENABLE_TELEMETRY: "1", OTEL_METRICS_EXPORTER: "otlp",
     OTEL_EXPORTER_OTLP_PROTOCOL: "http/json", OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4318" };
   await Bun.write(f, JSON.stringify(s, null, 2) + "\n");'
@@ -58,11 +67,8 @@ else
   bun "$here/bin/lib/service.ts" systemd "$unit" "${AIOS_URL:-}" "$token_file"
   systemctl --user daemon-reload && systemctl --user enable --now agent-meter.service
 fi
-cp "$here/TEAM/lead.md" "$target/agents/team-lead.md"
 echo "installed $(ls "$here"/agents/*.md | wc -l | tr -d ' ') agents and $(ls "$here"/workflows/*.js | wc -l | tr -d ' ') workflow(s) into $target"
 
 if [[ $custom -eq 0 ]]; then
-  alias_line="alias claude-team='CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 claude --effort xhigh --teammate-mode tmux'"
-  grep -qxF "$alias_line" "$HOME/.zshrc" 2>/dev/null || echo "$alias_line" >> "$HOME/.zshrc"
   echo "plugin: claude plugin marketplace add $(cd "$here/../.." && pwd) && claude plugin install agent-governor@claude-setup"
 fi

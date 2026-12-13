@@ -45,29 +45,39 @@ this session. After the run is accepted and committed, delete the file.
 
 ## Agents
 
-- Only roster roles from `~/.claude/agents/` are dispatched, named `<role>·<task>`
-  (`implementer·T17`, `code-reviewer·P4`).
-- Model and effort come from the role definition; never override them in a spawn.
-- Agents edit with the Edit/Write tools, not shell heredocs, and keep tool output
-  short (pipe long output through `tail`/`grep`).
-- Agents never commit. There is one commit per run, made by the orchestrator after
-  Matej accepts the gate, with a vault update.
-- No agent reads another agent's transcript.
-- Every agent ends its final message with the line `AGENT DONE – ready to close`,
-  written only when it has no background work left running. With background work still
-  running it says what runs and that it reports again. On `AGENT DONE` the orchestrator
-  reads the report and stops the agent with `TaskStop` at once; after every wave
-  `ListAgents` shows no finished agent still registered.
+- Every governance agent runs as its **own Claude Code background session** in its own git
+  worktree, started only by the manager with
+  `agent-spawn <role> <task> --brief <file> --paths <globs…> --points <n>` (design:
+  `docs/superpowers/specs/2026-12-13-agent-sessions-design.md`). No in-process subagents and
+  no agent teams for roster roles; the governor denies such spawns.
+- Only roster roles from `~/.claude/agents/` are used; the session name is `<role>-<task>`,
+  its branch `worktree-<role>-<task>`. Model and effort come from the role definition.
+- Agents run in bypass mode, supervised by the **manager session** (not Matej): the manager
+  answers their questions, re-briefs them and asks Matej only for incidents, a 4th round,
+  over-budget pauses, gate verdicts and merges.
+- Guards inside agent sessions (`hooks/agent-hook.sh`, wired by `install.sh`): no push, no
+  PR, no starting agents or Claude sessions, no git ref rewrites, writes only inside the
+  agent's allowed paths (plus `.claude/agent-report.json` / `agent-question.md`); a broken
+  run record fails closed. Spawn settings add deny rules and the Claude Code sandbox.
+- Agents commit only to their own worktree branch and never push. The manager integrates a
+  finished agent with `agent-merge <name>` (squash; refused when the branch touches `.claude/`
+  or files outside the allowed paths) and writes the vault entry for the run.
+- Hand-back: the agent writes `.claude/agent-report.json` (`status, summary, files, tests,
+  concerns`) or `.claude/agent-question.md` and stops. Nobody reads another agent's
+  transcript.
+- At most 4 agent sessions at once; writers' paths never overlap (`agent-spawn` refuses).
+- Overview: `agent-board` (table / `--json` / `--counts`), `agent-tmux` (manager left, board
+  right, attach panes for blocked agents, at most 3). Matej may type into any agent pane; that
+  is recorded as an owner intervention and does not count as a round.
 
 ## Rounds
 
-- A round is one hand-back: the agent leaves its own session to report to, or ask, the
-  manager or another agent. Every agent gets at most 3 rounds and is told so in its brief.
-- Round 1 does the whole job from the brief. Rounds 2 and 3 exist only for findings or a
-  disagreement sent back to it. An agent asks only when the brief leaves a decision open
-  that it cannot settle from the repo.
-- After round 3 the agent is closed and the manager decides: accept, a new agent with a
-  better brief, or ask Matej.
+- The spawn brief is **round 0**. Each re-brief by the manager is one round, sent with
+  `agent-send <name> --message …` (it stops the idle session and resumes the same one).
+  At most 3 re-briefs; a 4th is refused and the manager decides (a new agent with a better
+  brief) or asks Matej.
+- Rounds 1–3 exist only for findings or a disagreement sent back. An agent asks only when the
+  brief leaves a decision open that it cannot settle from the repo.
 - Turns are never limited (no turn cap in roles or spawns). Rounds and story points are
   the only bounds.
 - Hand-backs carry a brief or a report (≤ 3k tokens) and file paths, never a transcript.

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -27,4 +27,19 @@ test('install --target with AIOS_URL writes an escaped service file, a 0600 toke
   expect(readFileSync(join(dir, 'aios-token'), 'utf8').trim()).toMatch(/^[0-9a-f]{64}$/)
   const service = readFileSync(join(target, process.platform === 'darwin' ? 'com.claude-setup.agent-meter.plist' : 'agent-meter.service'), 'utf8')
   expect(service).toContain('a=1&amp;b=2')
+})
+
+test('install links the agent CLIs and wires the agent hooks once, even when run twice', () => {
+  const target = mkdtempSync(join(tmpdir(), 'install-'))
+  for (let i = 0; i < 2; i++) expect(Bun.spawnSync(['bash', INSTALL, '--target', target]).exitCode).toBe(0)
+  for (const cli of ['agent-spawn', 'agent-send', 'agent-merge', 'agent-board', 'agent-tmux', 'agent-meter']) {
+    expect(realpathSync(join(target, 'bin', cli))).toBe(realpathSync(join(import.meta.dir, '../bin', `${cli}.ts`)))
+  }
+  const hooks = JSON.parse(readFileSync(join(target, 'settings.json'), 'utf8')).hooks
+  const commands = (event: string) => (hooks[event] ?? []).flatMap((g: any) => g.hooks.map((h: any) => h.command))
+  expect(commands('PreToolUse').filter((c: string) => c.endsWith('agent-hook.sh guard'))).toHaveLength(1)
+  expect(commands('UserPromptSubmit').filter((c: string) => c.endsWith('agent-hook.sh intervention'))).toHaveLength(1)
+  expect(commands('Notification').filter((c: string) => c.endsWith('agent-hook.sh attention'))).toHaveLength(1)
+  const guardGroup = hooks.PreToolUse.find((g: any) => g.hooks.some((h: any) => h.command.endsWith('guard')))
+  expect(guardGroup.matcher).toBe('Bash|Edit|Write|MultiEdit|NotebookEdit')
 })

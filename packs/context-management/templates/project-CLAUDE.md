@@ -18,7 +18,8 @@
   fáze = shipnutý modul; poslední krok každého plánu je Definition of Done.
 - **Agent governance** (`~/projects/claude-setup/packs/agent-governance/rules.md`):
   `/phase-run`, hlavička běhu `.superpowers/runs/current-phase.json` se story pointy
-  (Fibonacci), role jen z `~/.claude/agents/` pojmenované `<role>·<task>`, agenti necommitují,
+  (Fibonacci), každý agent = vlastní background session (`agent-spawn`, worktree, `<role>-<task>`,
+  přehled `agent-tmux`), agent commituje jen do své větve a nepushuje,
   ralph-loop jen na Matejův pokyn, incident = pauza a dotaz.
 - **TDD:** test napřed (RED → GREEN → REFACTOR); padající test opravuje implementaci.
 - **Definition of Done:** cíl jako spustitelné příkazy předem → implementace + testy (TDD) →

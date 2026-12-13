@@ -190,13 +190,15 @@ finance) and write `<project>/.claude/vault.json` `{"path": "vault", "reason": "
 Then run `vault-doctor --all` and offer `vault-scaffold` for projects without a vault.
 Explain graphify. Add the memory rules from `profiles/power.md` § Memory to their CLAUDE.md.
 
-## Step 7b — agent governance (power profile; recommended for anyone using subagents)
+## Step 7b — agent governance (power profile; recommended for anyone running agents)
 
-"Do you run multi-agent work (subagents, workflows, agent teams)?" → yes: install it as a
-bundle (informed, not asked per item):
-- Claude Code ≥ 2.1.287 (mods) — on macOS the `claude-code@latest` cask;
-- `bash packs/agent-governance/install.sh` (roles → `~/.claude/agents`, `/phase-run` →
-  `~/.claude/workflows`, alias `claude-team`);
+"Do you run multi-agent work (agents working in parallel)?" → yes: install it as a
+bundle (informed, not asked per item). Every agent runs as its own background Claude Code
+session in its own worktree, shown in tmux (`agent-tmux`, `agent-board`):
+- Claude Code ≥ 2.1.332 (agent view, `claude --bg`) — on macOS the `claude-code@latest` cask; tmux;
+- `bash packs/agent-governance/install.sh` (roles → `~/.claude/agents`, agent CLIs →
+  `~/.local/bin`, agent hooks + telemetry env → `~/.claude/settings.json`, `agent-meter`
+  login service; `AIOS_URL=… bash install.sh` also forwards to aios and creates its token);
 - `claude plugin marketplace add <this repo>` + `claude plugin install agent-governor@claude-setup`;
 - settings `env`: `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`; Dynamic workflows on in `/config`;
 - optional mods from `packs/agent-governance/install.md` (cache-tax, agents-observe, you-should-know);

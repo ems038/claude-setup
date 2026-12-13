@@ -4,7 +4,7 @@ const rules = await Bun.file(new URL('../rules.md', import.meta.url)).text()
 
 test('constitution covers the binding rulings', () => {
   for (const needle of [
-    'Agents never commit',
+    'Agents commit only to their own worktree branch and never push',
     'one commit per run',
     'Run scope',
     'one gate at the end of the run',
@@ -14,7 +14,7 @@ test('constitution covers the binding rulings', () => {
     '.superpowers/runs/current-phase.json',
     '/phase-run',
     'ralph-loop',
-    '<role>·<task>',
+    '<role>-<task>',
     'Think Before Coding',
     'Simplicity First',
     'Surgical Changes',
@@ -25,7 +25,7 @@ test('constitution covers the binding rulings', () => {
     'Do not instruct agents to double-check or re-verify their own work with another agent',
     'the gate runs once per run, at its end',
     'fix_rounds_max` (default 3)',
-    'at most 3 rounds',
+    'At most 3 re-briefs',
     'never told its points',
   ]) expect(rules).toContain(needle)
 })
