@@ -35,6 +35,8 @@ export function sessionSettings(root: string, name: string, role: string): strin
   const cache = `/tmp/claude/agent-cache/${name}`
   return JSON.stringify({
     remoteControlAtStartup: false,
+    // `fresh` (the default) would branch from origin/<default>; agents must start from the run branch
+    worktree: { baseRef: 'head' },
     env: { XDG_CACHE_HOME: cache, BUN_INSTALL_CACHE_DIR: `${cache}/bun`, UV_CACHE_DIR: `${cache}/uv`, npm_config_cache: `${cache}/npm` },
     permissions: {
       deny: [...DENY, ...(WEB_ROLES.has(role) ? [] : ['WebFetch', 'WebSearch']), ...CREDENTIALS.map((c) => `Read(${c}/**)`)],

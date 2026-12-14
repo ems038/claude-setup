@@ -34,6 +34,8 @@ test('spawns a background session with the exact flags and records it', async ()
     '--permission-mode', 'bypassPermissions', '--strict-mcp-config', '--settings'])
   const settings = JSON.parse(bg[11])
   expect(settings.remoteControlAtStartup).toBe(false)
+  // the worktree starts from the root's current HEAD (the run branch), not origin/<default>
+  expect(settings.worktree).toEqual({ baseRef: 'head' })
   expect(settings.permissions.deny).toEqual(expect.arrayContaining(['Bash(git push:*)', 'Bash(gh pr create:*)', 'Bash(claude:*)', 'Bash(agent-spawn:*)']))
   const prompt = bg[12]
   expect(prompt.startsWith('[agent-brief] Implement the parser.')).toBe(true)
