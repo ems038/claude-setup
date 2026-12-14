@@ -6,12 +6,20 @@ const spawnInput = (description: string, subagentType: string) => ({
 })
 
 describe('register', () => {
-  test('outside a run the mod is passive: no model rewrite (review focus 1, 2)', async ($, on) => {
+  test('a roster role is denied as a subagent: it runs as its own session via agent-spawn', async ($, on) => {
     on('agent.spawn', async (_$, e) => ({ model: e.model ?? 'inherit', agentId: 'a1' }))
-    const named = await $.agent.spawn(spawnInput('security-reviewer·P4', 'security-reviewer') as never)
-    expect(named.model).toBe('inherit')
-    const free = await $.agent.spawn(spawnInput('Explore codebase', 'Explore') as never)
-    expect(free.model).toBe('inherit')
+    for (const role of ['implementer', 'security-reviewer']) {
+      const r = await $.agent.spawn(spawnInput(`${role}·T1`, role) as never)
+      expect(r).toMatchObject({ deny: expect.stringContaining(`agent-spawn ${role} <task>`) })
+    }
+  })
+
+  test('built-in subagents are not denied and keep their model', async ($, on) => {
+    on('agent.spawn', async (_$, e) => ({ model: e.model ?? 'inherit', agentId: 'a1' }))
+    for (const type of ['Explore', 'general-purpose', 'claude-code-guide']) {
+      const r = await $.agent.spawn(spawnInput('Explore codebase', type) as never)
+      expect(r).toMatchObject({ model: 'inherit', agentId: 'a1' })
+    }
   })
 
   test('subagents cannot publish, nest sessions or touch the run header', async ($, on) => {

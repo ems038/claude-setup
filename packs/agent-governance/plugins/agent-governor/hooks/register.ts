@@ -7,16 +7,15 @@ import {
 import { Ledger, type AgentStats } from '../src/ledger.ts'
 import { completionText, MANAGER_SYSTEM, parseVerdict } from '../src/manager.ts'
 import { agentsModel } from '../src/models/agents.ts'
-import { emptyFiles, filesModel, parseGitStatus, touch } from '../src/models/files.ts'
 import { emptyTasks, taskReducer } from '../src/models/tasks.ts'
 import { agentIdentity } from '../src/names.ts'
 import { buildPacket } from '../src/packet.ts'
-import { allowedPaths, PHASE_FILE, parsePhase, spawnDecision } from '../src/phase.ts'
+import { allowedPaths, PHASE_FILE, parsePhase } from '../src/phase.ts'
 import { nextFib, pointsOf, taskBudget, taskPoints } from '../src/points.ts'
 import { ROSTER } from '../src/roster.ts'
+import { type BoardRow, loadSessions, spawnDeny } from '../src/sessions.ts'
 import { state } from '../src/state.ts'
 import { AgentsPane } from '../src/ui/organisms/AgentsPane.ts'
-import { FilesPane } from '../src/ui/organisms/FilesPane.ts'
 import { OverviewPane } from '../src/ui/organisms/OverviewPane.ts'
 import { bandModel, ProgressBand } from '../src/ui/organisms/ProgressBand.ts'
 import { evaluateCall, evaluateStep, type Trigger } from '../src/watchdog.ts'
@@ -26,6 +25,8 @@ type Api = Parameters<Parameters<On>[2]>[0]
 const DASHBOARD_URL = 'http://localhost:4981'
 // An agent the harness no longer lists and that has done nothing for this long has ended.
 const IDLE_DONE_MS = 120_000
+const SESSIONS_EVERY_MS = 3000
+const SESSION_PANES = new Set(['agent-board', 'overview'])
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
 const TASK_TOOLS = new Set(['TaskCreate', 'TaskUpdate', 'TodoWrite'])
 
@@ -34,7 +35,7 @@ const pending = new Map<string, Trigger>()
 const pointsOverride: Record<string, number> = {}
 let incidents: string[] = []
 let mainTasks = emptyTasks()
-const files = emptyFiles()
+let sessions: BoardRow[] | null = null // null until the first `agent-board --json` read
 
 const specOf = (role: string) => (Object.hasOwn(ROSTER, role) ? ROSTER[role] : undefined)
 const budgetOf = (s: AgentStats) => taskBudget(state.header, s.task, specOf(s.role) ?? ROSTER.implementer)
@@ -62,21 +63,23 @@ async function loadHeader($: Api): Promise<void> {
   } catch (err) {
     state.header = null
     state.headerError = String(err instanceof Error ? err.message : err)
-    try { $.ui.status(`agent-governor: ${state.headerError} — spawns denied until fixed`) } catch { /* no surface */ }
+    try { $.ui.status(`agent-governor: ${state.headerError} in ${PHASE_FILE}`) } catch { /* no surface */ }
   }
 }
 
-async function refreshFiles($: Api): Promise<void> {
-  try {
-    const git = await $.process.run(['git', 'status', '--porcelain=v1', '-b'], { cwd: state.cwd, timeoutMs: 5000 })
-    files.git = git.exitCode === 0 ? parseGitStatus(git.stdout) : { branch: '', dirty: new Set() }
-    files.listing.clear()
-    for (const dir of [files.dir, ...files.expanded]) {
-      const entries = await $.fs.list(dir || '.')
-      files.listing.set(dir, entries.filter((x) => x.kind !== 'other').map((x) => ({ name: x.name, kind: x.kind, size: x.size })))
-    }
-  } catch { /* best effort */ }
+async function refreshSessions($: Api): Promise<void> {
+  sessions = await loadSessions(async (cmd) => {
+    const r = await $.process.run(cmd, { cwd: state.cwd, timeoutMs: 5000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || `exit ${r.exitCode}`)
+    return r.stdout
+  })
   redraw($)
+}
+
+const sessionsModel = async ($: Api) => {
+  if (!sessions) await refreshSessions($)
+  const usage = await $.session.usage()
+  return agentsModel({ agents: ledger.list(), sessions: sessions ?? [], header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000, incidents })
 }
 
 // Manager: only on a trigger, only a ≤ 3k-token packet; always pauses and asks Matej.
@@ -122,8 +125,7 @@ export function register(on: On): void {
   on('session.start', async ($, e, next) => {
     await loadHeader($)
     await $.command.register({ name: 'agents-board', description: 'Open the Agents pane' })
-    await $.command.register({ name: 'files', description: 'Open the Files pane' })
-    await $.command.register({ name: 'overview', description: 'Open the Overview pane (agents, progress, files)' })
+    await $.command.register({ name: 'overview', description: 'Open the Overview pane (agents, progress)' })
     try {
       const term = (await $.env.get('TERM_PROGRAM')) ?? ''
       pixels = /ghostty|kitty/i.test(term) && !(await $.env.get('TMUX'))
@@ -131,12 +133,16 @@ export function register(on: On): void {
     await openPane($, 'overview', 'Overview')
     if (state.header?.approved_by_matej) await openPane($, 'agent-board', 'Agents')
     $.clock.every(1000, () => { if (ledger.list().some((a) => a.state === 'running')) redraw($) })
+    // agent-board only while a pane that shows sessions is on screen.
+    $.clock.every(SESSIONS_EVERY_MS, async () => {
+      try { if ((await $.ui.panes()).some((p) => SESSION_PANES.has(p.id) && p.isPlaced)) await refreshSessions($) } catch { /* next tick */ }
+    })
     return next(e)
   }).catch(failOpen)
 
   // The ralph token is armed only by Matej's own keystroke, only for a valid start, and only for this turn.
   on('command.run', async ($, e, next) => {
-    const panes: Record<string, [string, string]> = { 'agents-board': ['agent-board', 'Agents'], files: ['files', 'Files'], overview: ['overview', 'Overview'] }
+    const panes: Record<string, [string, string]> = { 'agents-board': ['agent-board', 'Agents'], overview: ['overview', 'Overview'] }
     if (Object.hasOwn(panes, e.command)) {
       await openPane($, panes[e.command][0], panes[e.command][1])
       return {}
@@ -159,15 +165,14 @@ export function register(on: On): void {
     return next(e)
   })
 
+  // Roster roles run as their own sessions (agent-spawn); only built-in helpers run in-process.
   on('agent.spawn', async ($, e, next) => {
+    const deny = spawnDeny(e.subagentType)
+    if (deny) return { deny }
     await loadHeader($)
-    if (state.headerError) return { deny: `Run header invalid (${state.headerError}). Ask Matej to fix ${PHASE_FILE}.` }
-    const decision = spawnDecision(state.header, e.description, ledger.phaseTokens)
-    if (!decision.allow) return { deny: decision.reason }
-    // Every spawn is shown on the board, built-in or undefined roles included.
+    // Every helper spawn is shown on the board.
     const who = agentIdentity(e.description, e.subagentType)
-    const spec = decision.managed && who.managed ? specOf(who.role) : undefined
-    const res = await next(spec ? { ...e, model: spec.model } : e)
+    const res = await next(e)
     if (res.agentId) {
       ledger.register(res.agentId, who.role, who.task, res.model ?? '?', specOf(who.role), who.title)
       await openPane($, 'agent-board', 'Agents')
@@ -205,11 +210,9 @@ export function register(on: On): void {
       state.ralphToken = false
     }
     const fp = input.file_path ?? input.notebook_path
-    if (typeof fp === 'string') { touch(files, e.tool, toRepoPath(fp, state.cwd)); redraw($) }
 
     if (!e.agentId) {
       if (TASK_TOOLS.has(e.tool)) { mainTasks = taskReducer(mainTasks, e.tool, input); redraw($) }
-      if (WRITE_TOOLS.has(e.tool)) { const r = await next(e); void refreshFiles($); return r }
       return next(e)
     }
 
@@ -244,9 +247,7 @@ export function register(on: On): void {
     // A foreground agent that ended is no longer listed and its stop event may never have reached us: without
     // this it stays "running" on the board with its clock counting for days.
     ledger.sweep(new Set(known.map((a) => a.id)), IDLE_DONE_MS)
-    const usage = await $.session.usage()
-    const m = agentsModel({ agents: ledger.list(), header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000, incidents })
-    return AgentsPane($.ui.resolve(e) as never, m, e.props.bodyColumns, surfaceOf(e.surface), DASHBOARD_URL) as never
+    return AgentsPane($.ui.resolve(e) as never, await sessionsModel($), e.props.bodyColumns, surfaceOf(e.surface), DASHBOARD_URL) as never
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -265,26 +266,7 @@ export function register(on: On): void {
     return E.Box({ borderStyle: 'round', borderColor: '#e0af68', paddingX: 1, flexDirection: 'column', children: [band] }) as never
   })
 
-  on('ui.render', { component: 'Pane', requestId: 'files' }, async ($, e) => {
-    if (!files.listing.size) await refreshFiles($)
-    const project = state.cwd.split('/').pop() || 'project'
-    return FilesPane($.ui.resolve(e) as never, filesModel(files, project), {
-      refresh: () => void refreshFiles($),
-      collapseAll: () => { files.expanded.clear(); redraw($) },
-      toggleSizes: () => { files.showSizes = !files.showSizes; redraw($) },
-      up: () => { files.dir = files.dir.includes('/') ? files.dir.slice(0, files.dir.lastIndexOf('/')) : ''; void refreshFiles($) },
-      home: () => { files.dir = ''; files.expanded.clear(); void refreshFiles($) },
-      toggleHidden: () => { files.showHidden = !files.showHidden; redraw($) },
-      find: (text) => { files.filter = text; redraw($) },
-      openDir: (path) => { if (files.expanded.has(path)) files.expanded.delete(path); else files.expanded.add(path); void refreshFiles($) },
-    }) as never
-  })
-
   on('ui.render', { component: 'Pane', requestId: 'overview' }, async ($, e) => {
-    if (!files.git.branch && !files.listing.size) await refreshFiles($)
-    const usage = await $.session.usage()
-    const a = agentsModel({ agents: ledger.list(), header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000, incidents })
-    const project = state.cwd.split('/').pop() || 'project'
-    return OverviewPane($.ui.resolve(e) as never, a, bandModel(mainTasks, state.header?.name ?? null), filesModel(files, project), e.props.bodyColumns, surfaceOf(e.surface)) as never
+    return OverviewPane($.ui.resolve(e) as never, await sessionsModel($), bandModel(mainTasks, state.header?.name ?? null), e.props.bodyColumns, surfaceOf(e.surface)) as never
   })
 }

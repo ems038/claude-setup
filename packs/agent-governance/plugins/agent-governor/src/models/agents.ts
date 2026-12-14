@@ -3,19 +3,34 @@ import type { AgentStats } from '../ledger.ts'
 import type { PhaseHeader } from '../phase.ts'
 import { pointsOf, taskBudget, taskPoints } from '../points.ts'
 import { ROSTER } from '../roster.ts'
+import { type BoardRow, MAX_ROUNDS } from '../sessions.ts'
 import type { AgentCard } from '../ui/molecules/AgentRow.ts'
+import type { SessionCard } from '../ui/molecules/SessionRow.ts'
 import { progress } from './tasks.ts'
 
 export type PlannedCard = { label: string; weight: string; weightColor: string; model: string; effort: string; after: string; points: string }
-export type AgentsModel = { title: string; cards: { cost: string; tokens: string; time: string; points: string }; running: AgentCard[]; finished: AgentCard[]; planned: PlannedCard[]; incidents: string[] }
+export type AgentsModel = {
+  title: string; cards: { cost: string; tokens: string; time: string; points: string }
+  sessions: SessionCard[]; error: string | null; running: AgentCard[]; finished: AgentCard[]; planned: PlannedCard[]; incidents: string[]
+}
 
 export const WEIGHT: Record<string, [string, string]> = {
   low: ['light', '#3fb950'], medium: ['medium', '#58a6ff'], high: ['careful', '#d29922'], xhigh: ['heavy', '#f85149'], max: ['heavy', '#f85149'],
 }
 const spec = (role: string) => (Object.hasOwn(ROSTER, role) ? ROSTER[role] : ROSTER.implementer)
+const tenth = (n: number) => Math.round(n * 10) / 10
 
-export function agentsModel(input: { agents: AgentStats[]; header: PhaseHeader | null; taskTokens: (task: string) => number; now: number; window: number; incidents: string[] }): AgentsModel {
+function sessionCard(r: BoardRow): SessionCard {
+  const ratio = r.spSpent !== null && r.spTotal ? r.spSpent / r.spTotal : 0
+  return {
+    name: r.name, state: r.waitingFor ? `wait: ${r.waitingFor}` : r.state, round: `${r.round}/${MAX_ROUNDS}`,
+    points: `SP ${r.spSpent ?? '?'}/${r.spTotal}`, level: ratio >= 1.6 || r.status === 'paused' ? 'alert' : ratio >= 1 ? 'warn' : 'ok', status: r.status,
+  }
+}
+
+export function agentsModel(input: { agents: AgentStats[]; sessions: BoardRow[]; header: PhaseHeader | null; taskTokens: (task: string) => number; now: number; window: number; incidents: string[] }): AgentsModel {
   const { agents, header: h, taskTokens, now, window, incidents } = input
+  const sessions = input.sessions.filter((r) => !r.error)
   const card = (s: AgentStats): AgentCard => {
     const [weight, weightColor] = WEIGHT[s.effort] ?? WEIGHT.medium
     const p = progress(s.tasks)
@@ -35,7 +50,8 @@ export function agentsModel(input: { agents: AgentStats[]; header: PhaseHeader |
   const cards = agents.map(card)
   const spawned = new Set(agents.map((s) => s.task))
   const planned: PlannedCard[] = []
-  if (h) {
+  // Session tasks are free-form names, not header task numbers: once sessions run, they are the plan.
+  if (h && !sessions.length) {
     h.tasks.forEach((n, i) => {
       if (spawned.has(`T${n}`)) return
       const [weight, weightColor] = WEIGHT[ROSTER.implementer.effort]
@@ -50,9 +66,13 @@ export function agentsModel(input: { agents: AgentStats[]; header: PhaseHeader |
   const total = h ? h.tasks.reduce((n, t) => n + taskPoints(h, `T${t}`), 0) : 0
   const spentAll = h ? h.tasks.reduce((n, t) => n + taskTokens(`T${t}`), 0) : 0
   const start = agents.length ? Math.min(...agents.map((s) => s.startedAt)) : now
+  const sessionPoints = sessions.length
+    ? `${sessions.some((r) => r.spSpent === null) ? '?' : tenth(sessions.reduce((n, r) => n + (r.spSpent ?? 0), 0))}/${sessions.reduce((n, r) => n + r.spTotal, 0)}`
+    : null
   return {
     title: h?.name ?? 'Agents',
-    cards: { cost: fmtCost(agents.reduce((n, s) => n + s.cost, 0)), tokens: fmtTokens(agents.reduce((n, s) => n + s.tokens, 0)), time: fmtElapsed(now - start), points: total ? `${pointsOf(spentAll)}/${total}` : '—' },
+    cards: { cost: fmtCost(agents.reduce((n, s) => n + s.cost, 0)), tokens: fmtTokens(agents.reduce((n, s) => n + s.tokens, 0)), time: fmtElapsed(now - start), points: sessionPoints ?? (total ? `${pointsOf(spentAll)}/${total}` : '—') },
+    sessions: sessions.map(sessionCard), error: input.sessions.find((r) => r.error)?.error ?? null,
     running: cards.filter((c) => c.status === 'running' || c.status === 'paused'),
     finished: cards.filter((c) => c.status === 'done' || c.status === 'stopped'),
     planned, incidents,
