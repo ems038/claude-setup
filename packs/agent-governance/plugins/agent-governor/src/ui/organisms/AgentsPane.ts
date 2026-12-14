@@ -19,7 +19,6 @@ export function AgentsPane(E: Kit, m: AgentsModel, columns: number, surface: Sur
       E.Box({ justifyContent: 'space-between', children: [E.Text({ bold: true, children: p.label }), E.Text({ dimColor: true, children: `${p.points} ◷` })] }),
       E.Text({ children: [E.Text({ color: p.weightColor, children: p.weight }), E.Text({ dimColor: true, children: ` ${p.model} · ${p.effort} · ${p.after}` })] }),
     ] })),
-    ...m.incidents.map((i) => E.Text({ color: 'yellow', children: `! ${i}` })),
     E.Link({ href: dashboardUrl, label: 'agents-observe dashboard' }),
   ] })
 }

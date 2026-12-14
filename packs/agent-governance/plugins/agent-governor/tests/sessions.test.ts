@@ -17,7 +17,7 @@ const fixture = JSON.stringify(ROWS)
 const E = new Proxy({}, { get: (_t, type) => (props: Record<string, unknown>) => ({ type, ...props }) }) as Kit
 const texts = (node: unknown): string[] =>
   typeof node === 'string' ? [node] : Array.isArray(node) ? node.flatMap(texts) : node && typeof node === 'object' ? texts((node as { children?: unknown }).children) : []
-const model = (sessions: BoardRow[]) => agentsModel({ agents: [], sessions, header: null, taskTokens: () => 0, now: 0, window: 200_000, incidents: [] })
+const model = (sessions: BoardRow[]) => agentsModel({ agents: [], sessions, header: null, taskTokens: () => 0, now: 0, window: 200_000 })
 
 describe('sessions', () => {
   test('loadSessions runs agent-board --json and parses its rows', async () => {

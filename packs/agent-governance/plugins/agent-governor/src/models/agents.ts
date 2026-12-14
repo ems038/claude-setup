@@ -11,7 +11,7 @@ import { progress } from './tasks.ts'
 export type PlannedCard = { label: string; weight: string; weightColor: string; model: string; effort: string; after: string; points: string }
 export type AgentsModel = {
   title: string; cards: { cost: string; tokens: string; time: string; points: string }
-  sessions: SessionCard[]; error: string | null; running: AgentCard[]; finished: AgentCard[]; planned: PlannedCard[]; incidents: string[]
+  sessions: SessionCard[]; error: string | null; running: AgentCard[]; finished: AgentCard[]; planned: PlannedCard[]
 }
 
 export const WEIGHT: Record<string, [string, string]> = {
@@ -28,8 +28,8 @@ function sessionCard(r: BoardRow): SessionCard {
   }
 }
 
-export function agentsModel(input: { agents: AgentStats[]; sessions: BoardRow[]; header: PhaseHeader | null; taskTokens: (task: string) => number; now: number; window: number; incidents: string[] }): AgentsModel {
-  const { agents, header: h, taskTokens, now, window, incidents } = input
+export function agentsModel(input: { agents: AgentStats[]; sessions: BoardRow[]; header: PhaseHeader | null; taskTokens: (task: string) => number; now: number; window: number }): AgentsModel {
+  const { agents, header: h, taskTokens, now, window } = input
   const sessions = input.sessions.filter((r) => !r.error)
   const card = (s: AgentStats): AgentCard => {
     const [weight, weightColor] = WEIGHT[s.effort] ?? WEIGHT.medium
@@ -75,6 +75,6 @@ export function agentsModel(input: { agents: AgentStats[]; sessions: BoardRow[];
     sessions: sessions.map(sessionCard), error: input.sessions.find((r) => r.error)?.error ?? null,
     running: cards.filter((c) => c.status === 'running' || c.status === 'paused'),
     finished: cards.filter((c) => c.status === 'done' || c.status === 'stopped'),
-    planned, incidents,
+    planned,
   }
 }

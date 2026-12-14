@@ -1,24 +1,19 @@
 import type { On } from 'claude-code'
-import { applyDecision, mapAnswer, OPTIONS, questionText, serial } from '../src/decide.ts'
 import {
   COMMIT_DENY, ESCAPE_DENY, RALPH_DENY, RUNS_DENY, STOP_DENY,
   isCommitCommand, isEscapeCommand, isGuardedMcpTool, isRalphSkill, isRalphStart, ralphArgsProblem, toRepoPath, touchesRuns,
 } from '../src/guards.ts'
-import { Ledger, type AgentStats } from '../src/ledger.ts'
-import { completionText, MANAGER_SYSTEM, parseVerdict } from '../src/manager.ts'
+import { Ledger } from '../src/ledger.ts'
 import { agentsModel } from '../src/models/agents.ts'
 import { emptyTasks, taskReducer } from '../src/models/tasks.ts'
 import { agentIdentity } from '../src/names.ts'
-import { buildPacket } from '../src/packet.ts'
-import { allowedPaths, PHASE_FILE, parsePhase } from '../src/phase.ts'
-import { nextFib, pointsOf, taskBudget, taskPoints } from '../src/points.ts'
+import { PHASE_FILE, parsePhase } from '../src/phase.ts'
 import { ROSTER } from '../src/roster.ts'
 import { type BoardRow, loadSessions, spawnDeny } from '../src/sessions.ts'
 import { state } from '../src/state.ts'
 import { AgentsPane } from '../src/ui/organisms/AgentsPane.ts'
 import { OverviewPane } from '../src/ui/organisms/OverviewPane.ts'
 import { bandModel, ProgressBand } from '../src/ui/organisms/ProgressBand.ts'
-import { evaluateCall, evaluateStep, type Trigger } from '../src/watchdog.ts'
 
 type Api = Parameters<Parameters<On>[2]>[0]
 
@@ -30,15 +25,12 @@ const SESSION_PANES = new Set(['agent-board', 'overview'])
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
 const TASK_TOOLS = new Set(['TaskCreate', 'TaskUpdate', 'TodoWrite'])
 
+// In-process helpers only (built-ins, paper-review workflow agents); roster roles run as sessions (agent-board).
 const ledger = new Ledger()
-const pending = new Map<string, Trigger>()
-const pointsOverride: Record<string, number> = {}
-let incidents: string[] = []
 let mainTasks = emptyTasks()
 let sessions: BoardRow[] | null = null // null until the first `agent-board --json` read
 
 const specOf = (role: string) => (Object.hasOwn(ROSTER, role) ? ROSTER[role] : undefined)
-const budgetOf = (s: AgentStats) => taskBudget(state.header, s.task, specOf(s.role) ?? ROSTER.implementer)
 
 // Mods rule: `$` never crosses an import — every API call stays in this file.
 // Transparent body: the pane sits on the terminal's own background instead of a grey panel.
@@ -59,7 +51,6 @@ async function loadHeader($: Api): Promise<void> {
   } catch { state.header = null; return }
   try {
     state.header = parsePhase(await $.fs.read(PHASE_FILE))
-    state.header.story_points = { ...(state.header.story_points ?? {}), ...pointsOverride }
   } catch (err) {
     state.header = null
     state.headerError = String(err instanceof Error ? err.message : err)
@@ -79,39 +70,7 @@ async function refreshSessions($: Api): Promise<void> {
 const sessionsModel = async ($: Api) => {
   if (!sessions) await refreshSessions($)
   const usage = await $.session.usage()
-  return agentsModel({ agents: ledger.list(), sessions: sessions ?? [], header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000, incidents })
-}
-
-// Manager: only on a trigger, only a ≤ 3k-token packet; always pauses and asks Matej.
-async function handleIncident($: Api, s: AgentStats, t: Trigger): Promise<{ deny: string } | null> {
-  return serial(async () => {
-    s.state = 'paused'
-    redraw($)
-    const h = state.header
-    const packet = buildPacket(s, t, {
-      goal: h ? `${h.name}: task ${s.task}${h.task_titles?.[s.task.slice(1)] ? ` — ${h.task_titles[s.task.slice(1)]}` : ''}` : s.task,
-      allowed: allowedPaths(h, s.task), points: pointsOf(budgetOf(s)), spent: pointsOf(s.task.startsWith('T') ? ledger.taskTokens(s.task) : s.tokens),
-    })
-    let raw: string | null = null
-    let error: string | null = null
-    try { ({ raw, error } = completionText(await $.model.complete({ model: 'opus', system: MANAGER_SYSTEM, prompt: packet, maxTokens: 400 }))) } catch (err) { error = String(err) }
-    const verdict = parseVerdict(raw, error, t)
-    const answer = await $.ui.ask(questionText(s, t, verdict), { header: 'Supervisor', options: OPTIONS })
-    const decision = mapAnswer(answer)
-    if (decision.kind === 'raise' && s.task.startsWith('T')) {
-      pointsOverride[s.task.slice(1)] = nextFib(taskPoints(h, s.task))
-      if (h) h.story_points = { ...(h.story_points ?? {}), ...pointsOverride }
-    }
-    incidents = [...incidents, `${s.role}·${s.task} ${t.kind} → ${decision.kind}`].slice(-5)
-    try {
-      const log = '.superpowers/runs/incidents.jsonl'
-      const prev = (await $.fs.exists(log)) ? await $.fs.read(log) : ''
-      await $.fs.write(log, `${prev}${JSON.stringify({ at: new Date().toISOString(), agent: `${s.role}·${s.task}`, trigger: t, verdict, decision })}\n`)
-    } catch { /* best effort */ }
-    const out = applyDecision(s, decision)
-    redraw($)
-    return out
-  })
+  return agentsModel({ agents: ledger.list(), sessions: sessions ?? [], header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000 })
 }
 
 let failures = 0
@@ -184,9 +143,7 @@ export function register(on: On): void {
   on('turn.step', async function* ($, e, next) {
     const res = yield* next(e)
     if (e.agentId) {
-      const s = ledger.recordStep(e.agentId, res.usage, res.answer)
-      const t = evaluateStep(s, s.task.startsWith('T') ? ledger.taskTokens(s.task) : s.tokens, budgetOf(s))
-      if (t) pending.set(e.agentId, t)
+      ledger.recordStep(e.agentId, res.usage, res.answer)
       redraw($)
     }
     return res
@@ -229,12 +186,6 @@ export function register(on: On): void {
     const file = WRITE_TOOLS.has(e.tool) && typeof fp === 'string' ? toRepoPath(fp, state.cwd) : undefined
     const summary = cmd ? `Bash: ${cmd.slice(0, 140)}` : `${e.tool}: ${String(fp ?? input.pattern ?? input.path ?? '').slice(0, 140)}`
     ledger.recordCall(e.agentId, summary, cmd || undefined, file)
-    const t = pending.get(e.agentId) ?? evaluateCall(s, { cmd: cmd || undefined, file }, allowedPaths(state.header, s.task))
-    if (t) {
-      pending.delete(e.agentId)
-      const out = await handleIncident($, s, t)
-      if (out) return out
-    }
     return next(e)
   }).catch(failOpen)
 
