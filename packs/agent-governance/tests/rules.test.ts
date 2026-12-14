@@ -4,7 +4,7 @@ const rules = await Bun.file(new URL('../rules.md', import.meta.url)).text()
 
 test('constitution covers the binding rulings', () => {
   for (const needle of [
-    'Agents commit only to their own worktree branch and never push',
+    'Agents never commit and never push',
     'one commit per run',
     'Run scope',
     'one gate at the end of the run',

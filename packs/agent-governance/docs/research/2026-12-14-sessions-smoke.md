@@ -19,3 +19,14 @@ Scratch repo `~/projects/.smoke-sessions` (deleted afterwards), real install (`b
 
 Not exercised live: an agent blocked on input (attention pane opening), the over-budget pause
 (needs > 1.6 × points), aios forwarding (phase 7).
+
+## Smoke 2 (after the run-2 gate fixes)
+
+| Step | Result |
+|---|---|
+| Re-install | idempotent: 3 agent hook entries, meter reloaded |
+| `bun test` with a local `Bun.serve({port: 0})` inside the sandbox | 1 pass (`network.allowLocalBinding`) |
+| Agent `git add -A && git commit` | `Unable to create …/.git/worktrees/mechanic-smoke2/index.lock: Operation not permitted` (git store read-only for agents, by design) |
+| Agent caches | `XDG_CACHE_HOME=/tmp/claude/agent-cache/mechanic-smoke2`, `BUN_INSTALL_CACHE_DIR=…/bun` |
+| `agent-merge` | manager committed the worktree files via the root store + throwaway index; squash `feat(smoke2): smoke2: srv + test` on main |
+| `claude rm` | first refused ("uncommitted changes": the worktree index was stale) → fixed by refreshing the worktree index from the root store after the commit; then the unpushed-commit token path removed the session |

@@ -81,7 +81,7 @@ export function applyOtlp(otlp: unknown, dir: string): void {
 
 export async function forward(url: string, token: string, payload: object, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   try {
-    const res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(payload), signal: AbortSignal.timeout(3000) })
+    const res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(payload), signal: AbortSignal.timeout(3000), redirect: 'error' })
     return res.ok
   } catch {
     return false

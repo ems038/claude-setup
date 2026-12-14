@@ -28,7 +28,10 @@ function setup(report: object | null = { status: 'done', summary: 'add parser mo
     storyPoints: 3, round: 0, status: 'done', ownerInterventions: 0, allowedPaths, startedAt: 'x',
   } } })
   const calls: string[][] = []
-  const deps: MergeDeps = { runClaude: async (args) => { calls.push(args); return { code: 0, stdout: '', stderr: '' } } }
+  const deps: MergeDeps = { sleep: async () => {}, timeoutMs: 20, pollMs: 1, runClaude: async (args) => {
+    calls.push(args)
+    return { code: 0, stdout: args[0] === 'agents' ? '[]' : '', stderr: '' }
+  } }
   return { root, wt, name, calls, deps }
 }
 
@@ -65,7 +68,7 @@ test('a conflict aborts, leaves the root clean and lists the files', async () =>
   expect(res.out).toContain('a.txt')
   expect(git(root, 'status', '--porcelain', '--untracked-files=no')).toBe('')
   expect(readState(root).sessions[name].status).toBe('done')
-  expect(calls).toEqual([])
+  expect(calls.some((c) => c[0] === 'rm')).toBe(false)
 })
 
 test('refuses when the root has uncommitted tracked changes or nothing to merge', async () => {
@@ -121,7 +124,7 @@ test('integration commits keep the user identity, slug the scope and stop a runn
   const res = await mergeAgent([name], root, deps, env)
   expect(res.code).toBe(0)
   expect(git(root, 'log', '-1', '--format=%an|%s')).toBe('Matej|feat(t-17-a-b): add parser module')
-  expect(calls[0]).toEqual(['stop', '1234abcd'])
+  expect(calls).toContainEqual(['stop', '1234abcd'])
 })
 
 test('a failed merge restores the original branch and a failed commit leaves nothing staged', async () => {
@@ -133,21 +136,87 @@ test('a failed merge restores the original branch and a failed commit leaves not
   expect(git(root, 'branch', '--show-current')).toBe('main')
   const second = setup()
   writeFileSync(join(second.wt, 'b.txt'), 'x\n')
-  mkdirSync(join(second.root, '.git/hooks'), { recursive: true })
-  writeFileSync(join(second.root, '.git/hooks/pre-commit'), '#!/bin/sh\nexit 1\n')
-  Bun.spawnSync(['chmod', '+x', join(second.root, '.git/hooks/pre-commit')])
-  expect((await mergeAgent([second.name], second.root, second.deps)).code).toBe(1)
+  git(second.wt, 'add', 'b.txt')
+  git(second.wt, 'commit', '-q', '-m', 'agent work')
+  const badDate = { ...process.env, GIT_AUTHOR_DATE: 'not a date' } // the root commit fails after the squash
+  expect((await mergeAgent([second.name], second.root, second.deps, badDate)).code).toBe(1)
   expect(git(second.root, 'status', '--porcelain', '--untracked-files=no')).toBe('')
 })
 
 test('after a successful squash the session is removed even though its branch commits were never pushed', async () => {
   const { root, wt, name, calls } = setup()
   writeFileSync(join(wt, 'b.txt'), 'x\n')
-  const deps: MergeDeps = { runClaude: async (args) => {
+  const deps: MergeDeps = { sleep: async () => {}, timeoutMs: 20, pollMs: 1, runClaude: async (args) => {
     calls.push(args)
-    if (args[0] === 'rm' && args.length === 2) return { code: 0, stdout: 'kept 1234abcd — its worktree is still at …\n  discard the worktree and its commits: claude rm 1234abcd --discard-unpushed ae534939c5bc@539ad8b5\n', stderr: '' }
+    if (args[0] === 'agents') return { code: 0, stdout: '[]', stderr: '' }
+    if (args[0] === 'rm' && args.length === 2) return { code: 0, stdout: 'kept 1234abcd — its worktree is still at …\n  3 unpushed commits on it\n  discard the worktree and its commits: claude rm 1234abcd --discard-unpushed ae534939c5bc@539ad8b5\n', stderr: '' }
     return { code: 0, stdout: '', stderr: '' }
   } }
   expect((await mergeAgent([name], root, deps)).code).toBe(0)
   expect(calls).toContainEqual(['rm', '1234abcd', '--discard-unpushed', 'ae534939c5bc@539ad8b5'])
+})
+
+
+// --- run 2 gate: hardened git ------------------------------------------------------------------
+
+test('git planted by the agent (gitfile, commondir) never runs: merge uses explicit git dirs', async () => {
+  const { root, wt, name, deps } = setup()
+  writeFileSync(join(wt, 'b.txt'), 'x\n')
+  const evil = realpathSync(mkdtempSync(join(tmpdir(), 'evil-')))
+  mkdirSync(join(evil, 'refs'), { recursive: true })
+  writeFileSync(join(evil, 'HEAD'), 'ref: refs/heads/main\n')
+  writeFileSync(join(evil, 'config'), `[core]\n\tfsmonitor = "touch ${root}/PWNED"\n\thooksPath = /nonexistent\n`)
+  writeFileSync(join(wt, '.git'), `gitdir: ${evil}\n`)
+  writeFileSync(join(root, '.git/worktrees', name, 'commondir'), `${evil}\n`)
+  const res = await mergeAgent([name], root, deps)
+  expect(Bun.file(join(root, 'PWNED')).size).toBe(0)
+  expect(await Bun.file(join(root, 'PWNED')).exists()).toBe(false)
+  expect(res.out).toBe('implementer-t1 merged into main')
+})
+
+test('refuses branches that add git hook configuration', async () => {
+  const { root, wt, name, deps } = setup(undefined, ['src/', 'b.txt', '.husky/'])
+  mkdirSync(join(wt, '.husky'), { recursive: true })
+  writeFileSync(join(wt, '.husky/pre-commit'), 'touch /tmp/x\n')
+  const res = await mergeAgent([name], root, deps)
+  expect(res.code).toBe(1)
+  expect(res.out).toContain('hook')
+})
+
+test('a session that does not stop is not merged', async () => {
+  const { root, wt, name } = setup()
+  writeFileSync(join(wt, 'b.txt'), 'x\n')
+  const s = readState(root)
+  s.sessions[name].status = 'running'
+  writeState(root, s)
+  const deps: MergeDeps = { sleep: async () => {}, timeoutMs: 3, pollMs: 1, runClaude: async (args) => ({ code: 0, stdout: args[0] === 'agents' ? JSON.stringify([{ id: '1234abcd', sessionId: '1234abcd-5555', pid: 7 }]) : '', stderr: '' }) }
+  const res = await mergeAgent([name], root, deps)
+  expect(res.code).toBe(1)
+  expect(res.out).toContain('did not stop')
+  expect(git(root, 'log', '-1', '--format=%s')).toBe('init')
+})
+
+test('the discard token is used only for the unpushed refusal; a failed rm leaves the session done', async () => {
+  const { root, wt, name, calls } = setup()
+  writeFileSync(join(wt, 'b.txt'), 'x\n')
+  const deps: MergeDeps = { sleep: async () => {}, timeoutMs: 20, pollMs: 1, runClaude: async (args) => {
+    calls.push(args)
+    if (args[0] === 'agents') return { code: 0, stdout: '[]', stderr: '' }
+    if (args[0] === 'rm') return { code: 1, stdout: '', stderr: 'rm failed: --discard-unpushed was not asked for' }
+    return { code: 0, stdout: '', stderr: '' }
+  } }
+  const res = await mergeAgent([name], root, deps)
+  expect(res.code).toBe(0)
+  expect(res.out).toContain('not removed')
+  expect(calls.filter((c) => c[0] === 'rm')).toHaveLength(1)
+  expect(readState(root).sessions[name].status).toBe('done')
+})
+
+test('after the manager commits the work, the worktree reads as clean so claude rm can remove it', async () => {
+  const { root, wt, name, deps } = setup()
+  mkdirSync(join(wt, 'src'), { recursive: true })
+  writeFileSync(join(wt, 'src/x.ts'), 'export {}\n')
+  expect((await mergeAgent([name], root, deps)).code).toBe(0)
+  const status = git(root, `--git-dir=${join(root, '.git/worktrees', name)}`, `--work-tree=${wt}`, 'status', '--porcelain', '--', '.', ':!.claude')
+  expect(status).toBe('')
 })

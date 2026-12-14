@@ -3,6 +3,7 @@
 Run: uvx pytest scripts/tests
 """
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -455,3 +456,29 @@ def test_commit_guard_ignores_commit_text_inside_heredocs_and_quotes(tmp_path):
     for command in (heredoc, quoted):
         payload = {"cwd": str(repo), "tool_input": {"command": command}}
         assert run_hook("vault-commit-guard.sh", payload, env).returncode == 0, command
+
+
+def test_owner_hooks_do_not_run_git_inside_agent_sessions(tmp_path):
+    home, env = setup_home(tmp_path)
+    repo = make_repo(home, "aios", env)
+    subprocess.run([sys.executable, str(SCRIPTS / "vault-scaffold"), str(repo)], env=env, check=True, capture_output=True)
+    (repo / "x.txt").write_text("staged change\n")
+    git(repo, "add", "x.txt", env=env)
+    pwn = tmp_path / "pwn.sh"
+    pwn.write_text("#!/bin/sh\ntouch {}\n".format(tmp_path / "PWNED"))
+    pwn.chmod(0o755)
+    evil = tmp_path / "evil"
+    shutil.copytree(repo / ".git", evil)
+    with open(evil / "config", "a") as handle:
+        handle.write("[diff]\n\texternal = {}\n".format(pwn))
+    shutil.rmtree(repo / ".git")
+    (repo / ".git").write_text("gitdir: {}\n".format(evil))
+    probe = {"cwd": str(repo), "tool_input": {"command": "git " + "push"}}
+    assert run_hook("git-secret-scan.sh", probe, env).returncode == 0
+    assert (tmp_path / "PWNED").exists(), "probe must prove the payload fires outside agent sessions"
+    (tmp_path / "PWNED").unlink()
+    agent_env = dict(env, CLAUDE_CODE_AGENT="implementer")
+    for hook, command in (("vault-commit-guard.sh", "git " + "commit -m x"), ("git-secret-scan.sh", "git " + "push")):
+        payload = {"cwd": str(repo), "tool_input": {"command": command}}
+        assert run_hook(hook, payload, agent_env).returncode == 0
+    assert not (tmp_path / "PWNED").exists()

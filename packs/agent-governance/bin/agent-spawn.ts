@@ -15,25 +15,37 @@ type Listed = { id?: string; sessionId?: string; pid?: number | null }
 
 const WRITERS = new Set(['implementer', 'mechanic', 'designer', 'motion-designer', 'fixer', 'simplifier', 'paper-editor'])
 // Deny rules hold even in bypass mode: defense in depth next to the agent-guard hook. The sandbox
-// confines every Bash command (and its children) at OS level: writes only in the worktree, the
-// repo's git object/ref store and caches; no unsandboxed retry; git hosts unreachable (no push).
+// confines every Bash command (and its children) at OS level. The repo's git store is never
+// writable (refs, objects and worktree metadata could steer git that runs outside the sandbox),
+// so agents do not commit: the manager commits their worktree with hardened git at merge time.
+// Caches are private per session so nothing an agent writes is executed later by the owner.
 const DENY = ['Bash(git push:*)', 'Bash(gh pr create:*)', 'Bash(gh pr merge:*)', 'Bash(claude:*)', 'Bash(agent-spawn:*)']
+const WEB_ROLES = new Set(['citation-reviewer'])
+const CREDENTIALS = ['~/.ssh', '~/.aws', '~/.config/gh', '~/.claude/agent-meter', '~/.netrc', '~/.git-credentials', '~/.docker', '~/.config/claude-vault']
 const GIT_HOSTS = ['github.com', '*.github.com', 'ssh.github.com', 'gitlab.com', '*.gitlab.com', 'bitbucket.org', '*.bitbucket.org']
 const REGISTRIES = ['registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org']
-const CACHES = ['~/.bun/install/cache', '~/.cache', '~/Library/Caches', '~/.npm']
 
-export function sessionSettings(root: string, name: string): string {
-  const git = join(root, '.git')
+function remoteHosts(root: string): string[] {
+  const out = Bun.spawnSync(['git', '-C', root, 'remote', '-v']).stdout.toString()
+  const hosts = [...out.matchAll(/(?:@|:\/\/)(?:[^@/\s]+@)?([A-Za-z0-9.-]+)[:/]/g)].map((m) => m[1])
+  return [...new Set(hosts)]
+}
+
+export function sessionSettings(root: string, name: string, role: string): string {
+  const cache = `/tmp/claude/agent-cache/${name}`
   return JSON.stringify({
     remoteControlAtStartup: false,
-    permissions: { deny: DENY },
+    env: { XDG_CACHE_HOME: cache, BUN_INSTALL_CACHE_DIR: `${cache}/bun`, UV_CACHE_DIR: `${cache}/uv`, npm_config_cache: `${cache}/npm` },
+    permissions: {
+      deny: [...DENY, ...(WEB_ROLES.has(role) ? [] : ['WebFetch', 'WebSearch']), ...CREDENTIALS.map((c) => `Read(${c}/**)`)],
+    },
     sandbox: {
       enabled: true, allowUnsandboxedCommands: false, failIfUnavailable: true,
       filesystem: {
-        allowWrite: [join(git, 'objects'), join(git, 'refs'), join(git, 'logs'), join(git, 'worktrees', name), ...CACHES],
-        denyWrite: [join(git, 'hooks'), join(git, 'config'), join(root, '.superpowers')],
+        denyWrite: [join(root, '.git'), join(root, WORKTREES_DIR, name, '.git'), join(root, '.superpowers')],
+        denyRead: CREDENTIALS,
       },
-      network: { allowedDomains: REGISTRIES, deniedDomains: GIT_HOSTS },
+      network: { allowLocalBinding: true, allowedDomains: REGISTRIES, deniedDomains: [...new Set([...GIT_HOSTS, ...remoteHosts(root)])] },
     },
   })
 }
@@ -63,7 +75,7 @@ function footer(paths: string[]): string {
     'Governance (binding):',
     `- Allowed paths: ${where}. Edits elsewhere are blocked.`,
     `- You get at most ${MAX_ROUNDS} re-briefs from the manager; work the whole brief in this round.`,
-    '- Commit only to your own worktree branch; never push, never open a PR, never start other agents or sessions.',
+    '- Do not commit (the repo git store is read-only for you); leave your changes in the worktree, the manager commits them. Never push, never open a PR, never start other agents or sessions.',
     '- When done, write .claude/agent-report.json in your worktree: {"status": "done|partial|blocked", "summary", "files", "tests", "concerns"}.',
     '- If a decision in the brief is open and you cannot settle it from the repo, write the question to .claude/agent-question.md and stop.',
   ].join('\n')
@@ -142,7 +154,7 @@ async function spawnLocked(a: NonNullable<ReturnType<typeof parse>>, root: strin
   excludeAgentFiles(root)
   const prompt = `[agent-brief] ${readFileSync(a.brief, 'utf8').trim()}\n${footer(a.paths)}`
   const res = await deps.runClaude(['--bg', '--worktree', name, '--name', name, '--agent', a.role,
-    '--permission-mode', 'bypassPermissions', '--settings', sessionSettings(root, name), prompt], root)
+    '--permission-mode', 'bypassPermissions', '--strict-mcp-config', '--settings', sessionSettings(root, name, a.role), prompt], root)
   const shortId = res.stdout.match(/claude attach (\w+)/)?.[1]
   if (res.code !== 0 || !shortId) return { code: 1, out: `spawn failed: ${res.stderr.trim() || res.stdout.trim()}` }
   let found: Listed | undefined

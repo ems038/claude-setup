@@ -20,7 +20,13 @@ test('the plist escapes XML and lints', () => {
 })
 
 test('the systemd unit quotes every argument and carries the forward flags', () => {
-  const unit = systemdUnit(['/b/bun', '/p/with space/m.ts', 'serve', '--forward', 'https://a.example/x'])
+  const unit = systemdUnit(['/b/bun', '/p/with space/m.ts', 'serve', '--forward', 'https://a.example/x'], '/home/u')
   expect(unit).toContain('ExecStart="/b/bun" "/p/with space/m.ts" "serve" "--forward" "https://a.example/x"')
   expect(unit).toContain('Restart=always')
+})
+
+test('the systemd unit sets PATH and escapes $ so systemd does not expand it', () => {
+  const unit = systemdUnit(['/b/bun', '/p/m.ts', 'serve', '--forward', 'https://a.example/x?k=$HOME'], '/home/u')
+  expect(unit).toContain('Environment="PATH=/home/u/.local/bin:/usr/local/bin:/usr/bin:/bin"')
+  expect(unit).toContain('k=$$HOME')
 })

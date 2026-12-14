@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -42,4 +42,24 @@ test('install links the agent CLIs and wires the agent hooks once, even when run
   expect(commands('Notification').filter((c: string) => c.endsWith('agent-hook.sh attention'))).toHaveLength(1)
   const guardGroup = hooks.PreToolUse.find((g: any) => g.hooks.some((h: any) => h.command.endsWith('guard')))
   expect(guardGroup.matcher).toBe('Bash|Edit|Write|MultiEdit|NotebookEdit')
+})
+
+test('install keeps user telemetry choices, dedupes moved hook paths, remembers AIOS_URL and writes settings atomically', () => {
+  const target = mkdtempSync(join(tmpdir(), 'install-'))
+  writeFileSync(join(target, 'settings.json'), JSON.stringify({
+    env: { OTEL_LOGS_EXPORTER: 'console', OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.local:4318' },
+    hooks: { PreToolUse: [{ matcher: 'Bash|Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: '/old/checkout/hooks/agent-hook.sh guard' }] }] },
+  }))
+  const first = Bun.spawnSync(['bash', INSTALL, '--target', target], { env: { ...process.env, AIOS_URL: 'https://aios.example' } })
+  expect(first.exitCode).toBe(0)
+  expect(first.stdout.toString() + first.stderr.toString()).toContain('keeping your OTEL_EXPORTER_OTLP_ENDPOINT')
+  const s = JSON.parse(readFileSync(join(target, 'settings.json'), 'utf8'))
+  expect(s.env.OTEL_LOGS_EXPORTER).toBe('console')
+  expect(s.env.OTEL_EXPORTER_OTLP_ENDPOINT).toBe('http://collector.local:4318')
+  const guards = s.hooks.PreToolUse.flatMap((g: any) => g.hooks.map((h: any) => h.command)).filter((c: string) => c.endsWith('agent-hook.sh guard'))
+  expect(guards).toHaveLength(1)
+  expect(guards[0]).not.toContain('/old/checkout/')
+  expect(Bun.spawnSync(['bash', INSTALL, '--target', target]).exitCode).toBe(0) // re-run without AIOS_URL
+  const service = readFileSync(join(target, process.platform === 'darwin' ? 'com.claude-setup.agent-meter.plist' : 'agent-meter.service'), 'utf8')
+  expect(service).toContain('https://aios.example/api/v0/agent-sessions/ingest')
 })

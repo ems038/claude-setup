@@ -6,6 +6,9 @@
 # Escape hatch: NO-VAULT anywhere in the command. Projects without a vault are not blocked.
 # It is a policy guard, not a security boundary: unparseable commands fail open.
 input=$(cat)
+# Agent sessions are guarded by agent-guard + the sandbox; running git here would execute
+# config the agent may have planted in its worktree, outside the sandbox.
+[ -n "$CLAUDE_CODE_AGENT" ] && exit 0
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
 case "$cmd" in *commit*) ;; *) exit 0 ;; esac
 case "$cmd" in *NO-VAULT*) exit 0 ;; esac
@@ -65,11 +68,6 @@ while i < len(tokens):
 PY
 dir=$(CMD="$cmd" CWD="$cwd" python3 -c "$PARSER")
 [ -n "$dir" ] || exit 0
-# Agent sessions (CLAUDE_CODE_AGENT) commit on their own worktree-* branch; the vault entry belongs
-# to the manager's integration commit. The owner's own worktree sessions stay guarded.
-if [ -n "$CLAUDE_CODE_AGENT" ]; then
-  case "$(git -C "$dir" branch --show-current 2>/dev/null)" in worktree-*) exit 0 ;; esac
-fi
 
 doctor=$(command -v vault-doctor || echo "$HOME/projects/claude-setup/scripts/vault-doctor")
 vault=$(python3 "$doctor" --path "$dir" 2>/dev/null | jq -r '.vault // empty' 2>/dev/null)

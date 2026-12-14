@@ -123,10 +123,9 @@ long-running apps" (one evaluation at the end of a run).
 
 ## Review pipeline (recap, before merge/completion)
 
-1. Implement with tests → commit.
-2. **code-simplifier** on the commit.
-3. **superpowers review** — the final gate; done only on success.
-4. `/security-review` when inputs/auth/data are involved.
+See Definition of Done above: executable goal first → TDD → one gate at the end of the run
+(verify → simplifier → one fresh-context code reviewer; security review when inputs, auth,
+hooks or data are involved) → commit on a feature branch → acceptance = merge.
 
 ## Agents & machine resources
 
@@ -164,7 +163,7 @@ Pack `packs/agent-governance/` (constitution: `packs/agent-governance/rules.md`)
 Summary for the global CLAUDE.md: hierarchy planner → orchestrator → manager → Matej;
 one gate per run (a run = one phase by default, or several phases when Matej says so; ≤ 10 phases per plan);
 every agent is its own background session (`agent-spawn`, own worktree, bypass, supervised by
-the manager session, rounds via `agent-send` starting at 0, max 3); agents commit only to their
-own branch and never push (`agent-merge` integrates); overview `agent-tmux` / `agent-board`;
+the manager session, rounds via `agent-send` starting at 0, max 3); agents never commit or push
+(`agent-merge` commits their worktree and integrates it); overview `agent-tmux` / `agent-board`;
 roster roles only, named `<role>-<task>`; model per role; ralph-loop only on Matej's explicit command;
 Karpathy principles with loops bounded by rounds and the story-point budget (never by turns).

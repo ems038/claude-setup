@@ -40,7 +40,7 @@ Before a run starts, the orchestrator writes the approved header to
 budget_tokens, role_budgets, fix_rounds_max, gate, allowed_paths, verify_cmd,
 approved_by_matej; optional phases, task_titles). For a multi-phase run, `tasks`
 lists the tasks of all its phases, `phases` lists the phase numbers and `phase` is
-the last of them (gate agents are named `<role>·P<phase>`). `approved_by_matej` is set to `true` only after Matej says so in
+the last of them (gate agents are named `<role>-p<phase>`). `approved_by_matej` is set to `true` only after Matej says so in
 this session. After the run is accepted and committed, delete the file.
 
 ## Agents
@@ -49,7 +49,8 @@ this session. After the run is accepted and committed, delete the file.
   worktree, started only by the manager with
   `agent-spawn <role> <task> --brief <file> --paths <globs…> --points <n>` (design:
   `docs/superpowers/specs/2026-12-13-agent-sessions-design.md`). No in-process subagents and
-  no agent teams for roster roles; the governor denies such spawns.
+  no agent teams for roster roles (the governor pane deny lands with plan Task 10; until then the
+  orchestrator simply never spawns roster roles in-process).
 - Only roster roles from `~/.claude/agents/` are used; the session name is `<role>-<task>`,
   its branch `worktree-<role>-<task>`. Model and effort come from the role definition.
 - Agents run in bypass mode, supervised by the **manager session** (not Matej): the manager
@@ -59,9 +60,13 @@ this session. After the run is accepted and committed, delete the file.
   PR, no starting agents or Claude sessions, no git ref rewrites, writes only inside the
   agent's allowed paths (plus `.claude/agent-report.json` / `agent-question.md`); a broken
   run record fails closed. Spawn settings add deny rules and the Claude Code sandbox.
-- Agents commit only to their own worktree branch and never push. The manager integrates a
-  finished agent with `agent-merge <name>` (squash; refused when the branch touches `.claude/`
-  or files outside the allowed paths) and writes the vault entry for the run.
+- Agents never commit and never push: the sandbox keeps the repo's git store read-only for them
+  (a writable store would let them steer git that runs outside the sandbox). The manager
+  integrates a finished agent with `agent-merge <name>`: it stops the session, commits the
+  worktree files with the root's git store and a throwaway index (the worktree's own git
+  metadata is never read), refuses branches that touch `.claude/`, git hook configuration or
+  files outside the allowed paths, squash-merges and removes the session. The manager writes
+  the vault entry for the run.
 - Hand-back: the agent writes `.claude/agent-report.json` (`status, summary, files, tests,
   concerns`) or `.claude/agent-question.md` and stops. Nobody reads another agent's
   transcript.

@@ -30,14 +30,14 @@ test('spawns a background session with the exact flags and records it', async ()
   const res = await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/a/', 'tests/a/', '--points', '3'], root, deps)
   expect(res).toEqual({ code: 0, out: 'implementer-t1' })
   const bg = calls.find((c) => c[0] === "--bg")!
-  expect(bg.slice(0, 10)).toEqual(['--bg', '--worktree', 'implementer-t1', '--name', 'implementer-t1', '--agent', 'implementer',
-    '--permission-mode', 'bypassPermissions', '--settings'])
-  const settings = JSON.parse(bg[10])
+  expect(bg.slice(0, 11)).toEqual(['--bg', '--worktree', 'implementer-t1', '--name', 'implementer-t1', '--agent', 'implementer',
+    '--permission-mode', 'bypassPermissions', '--strict-mcp-config', '--settings'])
+  const settings = JSON.parse(bg[11])
   expect(settings.remoteControlAtStartup).toBe(false)
   expect(settings.permissions.deny).toEqual(expect.arrayContaining(['Bash(git push:*)', 'Bash(gh pr create:*)', 'Bash(claude:*)', 'Bash(agent-spawn:*)']))
-  const prompt = bg[11]
+  const prompt = bg[12]
   expect(prompt.startsWith('[agent-brief] Implement the parser.')).toBe(true)
-  expect(prompt).toContain('never push')
+  expect(prompt).toContain('Do not commit')
   expect(prompt).toContain('src/a/')
   const rec = readState(root).sessions['implementer-t1']
   expect(rec).toMatchObject({ role: 'implementer', task: 'T1', sessionId: '1234abcd-5555-6666', branch: 'worktree-implementer-t1',
@@ -133,16 +133,30 @@ test('a held spawn lock refuses instead of racing, and agent files are excluded 
   expect(exclude).toContain('.claude/agent-question.md')
 })
 
-test('agent sessions run in the Claude Code sandbox: writes confined, no escape hatch, git hosts denied', async () => {
+test('agent sessions run in the Claude Code sandbox: no git store writes, private caches, no credentials, no web or MCP', async () => {
   const { root, brief, calls, deps } = setup()
+  Bun.spawnSync(['git', 'init', '-q', root])
+  Bun.spawnSync(['git', '-C', root, 'remote', 'add', 'origin', 'git@gitlab.example.com:team/app.git'])
   expect((await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/'], root, deps)).code).toBe(0)
   const bg = calls.find((c) => c[0] === '--bg')!
-  const { sandbox } = JSON.parse(bg[10])
+  const settings = JSON.parse(bg[bg.indexOf('--settings') + 1])
+  const { sandbox, env, permissions } = settings
+  const wt = join(root, '.claude/worktrees/implementer-t1')
   expect(sandbox).toMatchObject({ enabled: true, allowUnsandboxedCommands: false, failIfUnavailable: true })
-  expect(sandbox.filesystem.allowWrite).toEqual(expect.arrayContaining([
-    `${root}/.git/objects`, `${root}/.git/refs`, `${root}/.git/logs`, `${root}/.git/worktrees/implementer-t1`,
-  ]))
-  expect(sandbox.filesystem.denyWrite).toEqual(expect.arrayContaining([`${root}/.git/hooks`, `${root}/.git/config`, `${root}/.superpowers`]))
-  expect(sandbox.network.deniedDomains).toEqual(expect.arrayContaining(['github.com', '*.github.com', 'gitlab.com']))
-  expect(sandbox.network.allowedDomains).toEqual(expect.arrayContaining(['registry.npmjs.org', 'pypi.org']))
+  expect(JSON.stringify(sandbox.filesystem.allowWrite ?? [])).not.toContain('.git')
+  expect(sandbox.filesystem.denyWrite).toEqual(expect.arrayContaining([join(root, '.git'), join(wt, '.git'), join(root, '.superpowers')]))
+  expect(sandbox.filesystem.denyRead).toEqual(expect.arrayContaining(['~/.ssh', '~/.aws', '~/.config/gh', '~/.claude/agent-meter']))
+  expect(sandbox.network.allowLocalBinding).toBe(true)
+  expect(sandbox.network.deniedDomains).toEqual(expect.arrayContaining(['github.com', 'gitlab.com', 'gitlab.example.com']))
+  for (const k of ['XDG_CACHE_HOME', 'BUN_INSTALL_CACHE_DIR', 'UV_CACHE_DIR', 'npm_config_cache']) expect(env[k]).toStartWith('/tmp/claude/agent-cache/implementer-t1')
+  expect(permissions.deny).toEqual(expect.arrayContaining(['WebFetch', 'WebSearch', 'Read(~/.ssh/**)']))
+  expect(bg).toContain('--strict-mcp-config')
+})
+
+test('roles that research the web keep WebFetch', async () => {
+  const { root, brief, calls, deps } = setup()
+  Bun.spawnSync(['bash', '-c', `printf -- '---\nname: x\n---\n' > ${join(deps.agentsDir, 'citation-reviewer.md')}`])
+  expect((await spawnAgent(['citation-reviewer', 'P1', '--brief', brief], root, deps)).code).toBe(0)
+  const bg = calls.find((c) => c[0] === '--bg')!
+  expect(JSON.parse(bg[bg.indexOf('--settings') + 1]).permissions.deny).not.toContain('WebFetch')
 })

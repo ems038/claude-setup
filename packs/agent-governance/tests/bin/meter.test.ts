@@ -127,3 +127,9 @@ test('forwarding needs a token and https unless the target is loopback, and back
   await f.send({})
   expect(calls).toBe(2)
 })
+
+test('the forwarder never follows redirects with the bearer token', async () => {
+  let init: RequestInit | undefined
+  await forward('https://aios.example/x', 'tok', {}, (async (_u: string, i: RequestInit) => { init = i; return new Response('{}') }) as unknown as typeof fetch)
+  expect(init?.redirect).toBe('error')
+})

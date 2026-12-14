@@ -201,7 +201,7 @@ session in its own worktree, shown in tmux (`agent-tmux`, `agent-board`):
   login service; `AIOS_URL=… bash install.sh` also forwards to aios and creates its token);
 - `claude plugin marketplace add <this repo>` + `claude plugin install agent-governor@claude-setup`;
 - settings `env`: `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`; Dynamic workflows on in `/config`;
-- optional mods from `packs/agent-governance/install.md` (cache-tax, agents-observe, you-should-know);
+- optional mods from `packs/agent-governance/install.md` (cache-tax, you-should-know);
 - add the "Agent governance" + "Karpathy principles" summary from `profiles/power.md` and the
   phase-run Definition of Done to their CLAUDE.md.
 

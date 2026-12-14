@@ -25,15 +25,16 @@ export function plistXml(args: string[], home: string, logFile: string): string 
 `
 }
 
-const quote = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`
+const quote = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%').replace(/\$/g, '$$$$')}"`
 
-export function systemdUnit(args: string[]): string {
-  return `[Unit]\nDescription=agent-meter (claude-setup)\n[Service]\nExecStart=${args.map(quote).join(' ')}\nRestart=always\n[Install]\nWantedBy=default.target\n`
+export function systemdUnit(args: string[], home: string): string {
+  const path = `${home}/.local/bin:/usr/local/bin:/usr/bin:/bin` // the meter calls `claude`
+  return `[Unit]\nDescription=agent-meter (claude-setup)\n[Service]\nEnvironment=${quote(`PATH=${path}`)}\nExecStart=${args.map(quote).join(' ')}\nRestart=always\n[Install]\nWantedBy=default.target\n`
 }
 
 if (import.meta.main) {
   const [kind, dest, aiosUrl = '', tokenFile = ''] = process.argv.slice(2)
   const args = meterArgs(process.execPath, join(import.meta.dir, '..', 'agent-meter.ts'), aiosUrl, tokenFile)
   const log = join(homedir(), '.claude', 'agent-meter', 'meter.log')
-  writeFileSync(dest, kind === 'plist' ? plistXml(args, homedir(), log) : systemdUnit(args))
+  writeFileSync(dest, kind === 'plist' ? plistXml(args, homedir(), log) : systemdUnit(args, homedir()))
 }
