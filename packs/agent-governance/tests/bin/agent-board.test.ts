@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { attentionPanes, boardRows, counts, renderTable, type BoardRow } from '../../bin/agent-board.ts'
+import { attentionPanes, boardRows, counts, forwardPayload, renderTable, type BoardRow } from '../../bin/agent-board.ts'
 import { writeState } from '../../bin/lib/state.ts'
 
 function setup() {
@@ -76,4 +76,21 @@ test('agent-controlled text cannot carry terminal escape sequences', () => {
   const out = renderTable([row])
   expect(out).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/)
   expect(out).toContain('okevil')
+})
+
+test('forwardPayload: board rows of agent sessions only — no merged rows, no raw `claude agents` rows of other sessions', () => {
+  const { root } = setup()
+  const meters = join(root, 'meters')
+  const other = mkdtempSync(join(tmpdir(), 'not-a-run-')) // an ordinary Claude session elsewhere on the Mac
+  const agents = [
+    { id: 'aaaaaaaa', sessionId: 'aaaaaaaa-1', state: 'working', waitingFor: null, cwd: root, pid: 42, name: 'implementer-x' },
+    { id: 'zzzzzzzz', sessionId: 'zzzzzzzz-9', state: 'working', waitingFor: null, cwd: other, pid: 7, name: 'my-chat' },
+  ]
+  const payload = forwardPayload(agents, meters)
+  const names = payload.agents.map((r) => r.name).sort()
+  expect(names).toEqual(['code-reviewer-p1', 'implementer-parser-with-a-very-long-task-name'])
+  const row = payload.agents.find((r) => r.name.startsWith('implementer'))!
+  expect({ role: row.role, round: row.round, spTotal: row.spTotal, spSpent: row.spSpent, state: row.state }).toEqual({ role: 'implementer', round: 1, spTotal: 2, spSpent: 1.2, state: 'working' })
+  expect(JSON.stringify(payload)).not.toContain('my-chat')
+  expect(JSON.stringify(payload)).not.toContain('"pid"')
 })

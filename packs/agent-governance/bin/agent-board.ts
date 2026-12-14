@@ -39,6 +39,13 @@ export function boardRows(root: string, agents: AgentRow[], meterDir: string): B
   })
 }
 
+/** What agent-meter forwards to aios: board rows of the runs the listed sessions were launched from
+ * (their cwd is the project root). Merged rows and every other Claude session on the machine stay local. */
+export function forwardPayload(agents: (AgentRow & { cwd?: string })[], meterDir: string): { agents: BoardRow[]; meters: Record<string, never> } {
+  const roots = [...new Set(agents.map((a) => a.cwd).filter((c): c is string => !!c && existsSync(join(c, '.superpowers/runs/sessions.json'))))]
+  return { agents: roots.flatMap((root) => boardRows(root, agents, meterDir)).filter((r) => r.status !== 'merged'), meters: {} }
+}
+
 // agent-controlled text: strip C0/C1 controls so a report cannot drive the terminal (OSC 52 etc.)
 const clean = (s: string) => s
   .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, '') // OSC … BEL/ST

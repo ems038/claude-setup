@@ -7,6 +7,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { enforceAll } from './agent-enforce.ts'
 import { runClaude } from './agent-spawn.ts'
+import { forwardPayload } from './agent-board.ts'
 import { Forwarder, forwardProblem, METER_DIR, readMeter, startMeter } from './lib/meter.ts'
 
 function flag(argv: string[], name: string): string | undefined {
@@ -32,10 +33,7 @@ if (import.meta.main) {
         const agents = JSON.parse(res.stdout || '[]') as { sessionId?: string; cwd?: string }[]
         writeFileSync(join(METER_DIR, 'agents.json'), JSON.stringify(agents))
         await enforceAll(agents, METER_DIR, { runClaude })
-        if (forwarder) {
-          const meters = Object.fromEntries(agents.flatMap((a) => (a.sessionId ? [[a.sessionId, readMeter(METER_DIR, a.sessionId)]] : [])))
-          await forwarder.send({ agents, meters })
-        }
+        if (forwarder) await forwarder.send(forwardPayload(agents, METER_DIR))
       },
     })
     console.log(`agent-meter listening on http://${server.hostname}:${server.port}`)
