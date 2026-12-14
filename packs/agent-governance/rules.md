@@ -7,9 +7,9 @@ Applies in every project. Spec: `docs/superpowers/specs/2026-10-08-agent-governa
 1. **planner** writes the plan: at most 10 phases; each phase is one shipped module.
 2. **orchestrator** = the main session, at effort `xhigh` (`/effort xhigh`) while it
    runs a plan. For a multi-task plan it never implements itself; it runs `/phase-run` for one approved phase at a time and stops after it.
-3. **manager** supervises agents (governor mod + manager model on triggers). It never
-   reads full transcripts and never decides alone: every incident pauses the agent
-   and asks Matej.
+3. **manager** = the session that runs `/phase-run` and supervises the agent sessions through
+   `agent-board`, the meter, the agent hooks and each agent's `agent-report.json`. It never
+   reads full transcripts and never decides alone on an incident: it pauses the agent and asks Matej.
 4. **Matej** approves each phase header (budgets, gate) and accepts each phase.
 
 ## Run scope
@@ -49,8 +49,8 @@ this session. After the run is accepted and committed, delete the file.
   worktree, started only by the manager with
   `agent-spawn <role> <task> --brief <file> --paths <globs…> --points <n>` (design:
   `docs/superpowers/specs/2026-12-13-agent-sessions-design.md`). No in-process subagents and
-  no agent teams for roster roles (the governor pane deny lands with plan Task 10; until then the
-  orchestrator simply never spawns roster roles in-process).
+  no agent teams for roster roles (the governor mod denies roster roles through the Agent tool
+  with the `agent-spawn` hint).
 - Only roster roles from `~/.claude/agents/` are used; the session name is `<role>-<task>`,
   its branch `worktree-<role>-<task>`. Model and effort come from the role definition.
 - Agents run in bypass mode, supervised by the **manager session** (not Matej): the manager
@@ -119,12 +119,13 @@ Source: forrestchang/andrej-karpathy-skills (CLAUDE.md, MIT).
 - The planner gives every task story points on the Fibonacci scale (0, 1, 2, 3, 5, 8,
   13, 21, 34) in the header (`story_points: {"17": 3}`); Matej approves them with the
   header. A task above 13 points should be split.
-- 1 point = 250k tokens (all agents of the task, cache reads included; calibrated on
-  real runs). The Agents pane shows `SP spent/total · left` per task.
+- 1 point = 250k tokens (all agents of the task; input + output + cache writes, and cache
+  reads at 10 % — their price ratio; ruling 2026-12-14: unweighted cache reads paused 5-point
+  sessions after 5 minutes). The Agents pane shows `SP spent/total · left` per task.
 - Points are a loose guard against runaway spend, not a budget. An agent is never told its points
   or tokens. Going over 100 % only shows in the pane.
 - Turns never pause an agent. There is no "stall" rule: an agent that reads, thinks or waits
   on its own background work for many turns is working. What is counted is rounds (above).
 - When a task spends 1.6× its points (one step of the scale), loops or writes outside its
-  paths, the agent is paused, the manager reads a ≤ 3k-token packet and asks Matej: continue, next
+  paths, the agent is paused, the manager reads its board row and report and asks Matej: continue, next
   Fibonacci step of points, redirect, stop, or back to the planner.

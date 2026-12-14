@@ -10,16 +10,16 @@ const otlp = (temporality: number, points: object[], name = 'claude_code.token.u
   resourceMetrics: [{ scopeMetrics: [{ metrics: [{ name, sum: { aggregationTemporality: temporality, isMonotonic: true, dataPoints: points } }] }] }],
 })
 
-test('sumTokens counts new work per session: cache reads are re-reads, not story points', () => {
+test('sumTokens weighs cache reads at their price (10 %): spend, not re-reads, drives story points', () => {
   const body = otlp(1, [point('s1', 'input', 100), point('s1', 'output', 50), point('s1', 'cacheRead', 1000), point('s1', 'cacheCreation', 20), point('s2', 'input', 7)])
-  expect(sumTokens(body)).toEqual({ s1: 170, s2: 7 })
+  expect(sumTokens(body)).toEqual({ s1: 270, s2: 7 })
 })
 
-test('a meter file keeps cache reads visible but leaves them out of tokens (2.7 M cache reads paused a 5 SP agent after 5 minutes)', () => {
+test('a meter file keeps raw cache reads visible and counts them at 10 % (2.7 M raw cache reads paused a 5 SP agent after 5 minutes)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'meter-'))
   applyOtlp(otlp(1, [point('s1', 'input', 72270), point('s1', 'output', 25914), point('s1', 'cacheRead', 2710722), point('s1', 'cacheCreation', 94533)]), dir)
   const f = JSON.parse(readFileSync(join(dir, 's1.json'), 'utf8'))
-  expect(f.tokens).toBe(192717)
+  expect(f.tokens).toBe(463789)
   expect(Object.keys(f.byType).some((k) => k.startsWith('tokens:cacheRead'))).toBe(true)
 })
 

@@ -6,9 +6,10 @@ here="$(cd "$(dirname "$0")" && pwd)"
 target="$HOME/.claude"
 if [[ "${1:-}" == "--target" ]]; then target="$2"; custom=1; else custom=0; fi
 
-mkdir -p "$target/agents" "$target/workflows"
+mkdir -p "$target/agents" "$target/workflows" "$target/skills"
 cp "$here"/agents/*.md "$target/agents/"
 cp "$here"/workflows/*.js "$target/workflows/"
+cp -R "$here"/skills/. "$target/skills/"
 
 # Agent session tools on PATH (symlinks keep them current with this checkout).
 bin_dir=$([[ $custom -eq 1 ]] && echo "$target/bin" || echo "$HOME/.local/bin")

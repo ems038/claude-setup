@@ -42,6 +42,8 @@ test('install links the agent CLIs and wires the agent hooks once, even when run
   expect(commands('Notification').filter((c: string) => c.endsWith('agent-hook.sh attention'))).toHaveLength(1)
   const guardGroup = hooks.PreToolUse.find((g: any) => g.hooks.some((h: any) => h.command.endsWith('guard')))
   expect(guardGroup.matcher).toBe('Bash|Edit|Write|MultiEdit|NotebookEdit')
+  // the manager skill that runs a phase as agent sessions
+  expect(readFileSync(join(target, 'skills', 'phase-run', 'SKILL.md'), 'utf8')).toMatch(/^name: phase-run$/m)
 })
 
 test('install keeps user telemetry choices, dedupes moved hook paths, remembers AIOS_URL and writes settings atomically', () => {

@@ -39,9 +39,14 @@ function points(otlp: any): Point[] {
   return out
 }
 
+/** Story points follow spend: a cache read costs 10 % of an input token, so it counts at 10 %
+ * (raw values stay in byType). Unweighted, re-reading the context each turn paused 5 SP agents in 5 minutes. */
+const CACHE_READ_WEIGHT = 0.1
+const weigh = (type: string, value: number) => (type === 'cacheRead' ? value * CACHE_READ_WEIGHT : value)
+
 export function sumTokens(otlp: unknown): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const p of points(otlp)) if (p.metric === 'tokens' && p.type !== 'cacheRead') out[p.sessionId] = (out[p.sessionId] ?? 0) + p.value
+  for (const p of points(otlp)) if (p.metric === 'tokens') out[p.sessionId] = (out[p.sessionId] ?? 0) + weigh(p.type, p.value)
   return out
 }
 
@@ -70,8 +75,7 @@ export function applyOtlp(otlp: unknown, dir: string): void {
   }
   for (const f of files.values()) {
     const entries = Object.entries(f.byType)
-    // story points measure new work: cache reads re-read the same context every turn (kept in byType)
-    f.tokens = entries.filter(([k]) => k.startsWith('tokens:') && !k.startsWith('tokens:cacheRead:')).reduce((s, [, v]) => s + v, 0)
+    f.tokens = Math.round(entries.filter(([k]) => k.startsWith('tokens:')).reduce((s, [k, v]) => s + weigh(k.split(':')[1], v), 0))
     f.costUsd = entries.filter(([k]) => k.startsWith('cost:')).reduce((s, [, v]) => s + v, 0)
     f.updatedAt = new Date().toISOString()
     const file = join(dir, `${f.sessionId}.json`)

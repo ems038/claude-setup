@@ -46,6 +46,7 @@ test('subagent engine retired: no file in the pack references it', () => {
   for (const gone of ['watchdog', 'packet', 'decide', 'manager']) {
     expect(existsSync(join(pack, `plugins/agent-governor/src/${gone}.ts`))).toBe(false)
   }
-  const hits = files(pack).flatMap((f) => RETIRED.filter((r) => readFileSync(f, 'utf8').includes(r)).map((r) => `${f.slice(pack.length)}: ${r}`))
+  // dated research records under docs/research/ are history, not guidance: they keep their wording
+  const hits = files(pack).filter((f) => !f.includes('/docs/research/')).flatMap((f) => RETIRED.filter((r) => readFileSync(f, 'utf8').includes(r)).map((r) => `${f.slice(pack.length)}: ${r}`))
   expect(hits).toEqual([])
 })

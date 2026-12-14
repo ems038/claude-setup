@@ -1,5 +1,9 @@
 # Agent orchestration standard — research and proposal (draft)
 
+> **Superseded (2026-12-14):** turn caps (`maxTurns`) were dropped — bounds are rounds + story points only — and
+> the `workflows/phase-run.js` subagent engine was replaced by agent sessions and the `phase-run` skill
+> (`docs/superpowers/specs/2026-12-13-agent-sessions-design.md`). Kept as a historical record.
+
 Date: 2026-12-05. Status: **draft, nothing here is applied yet**. Asked for by Matej:
 minimal rounds per agent, brief-in / report-out instead of context transfer, agents in
 their own windows, a manager that stays in one pane, loose story-point guard, limits on
