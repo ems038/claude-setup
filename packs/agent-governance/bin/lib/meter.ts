@@ -41,7 +41,7 @@ function points(otlp: any): Point[] {
 
 export function sumTokens(otlp: unknown): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const p of points(otlp)) if (p.metric === 'tokens') out[p.sessionId] = (out[p.sessionId] ?? 0) + p.value
+  for (const p of points(otlp)) if (p.metric === 'tokens' && p.type !== 'cacheRead') out[p.sessionId] = (out[p.sessionId] ?? 0) + p.value
   return out
 }
 
@@ -70,7 +70,8 @@ export function applyOtlp(otlp: unknown, dir: string): void {
   }
   for (const f of files.values()) {
     const entries = Object.entries(f.byType)
-    f.tokens = entries.filter(([k]) => k.startsWith('tokens:')).reduce((s, [, v]) => s + v, 0)
+    // story points measure new work: cache reads re-read the same context every turn (kept in byType)
+    f.tokens = entries.filter(([k]) => k.startsWith('tokens:') && !k.startsWith('tokens:cacheRead:')).reduce((s, [, v]) => s + v, 0)
     f.costUsd = entries.filter(([k]) => k.startsWith('cost:')).reduce((s, [, v]) => s + v, 0)
     f.updatedAt = new Date().toISOString()
     const file = join(dir, `${f.sessionId}.json`)
