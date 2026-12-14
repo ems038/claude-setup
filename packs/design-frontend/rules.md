@@ -51,7 +51,12 @@ never design from defaults alone. Extract a chosen site via design-md-chrome →
 Rules:
 - References inspire, they are not copied 1:1; components from 21st.dev still go through
   Atomic Design placement and the library registry below.
-- Record chosen references per project (repo vault / `DESIGN.md`), with the reason.
+- **One breakdown note per reference** in the global vault
+  (`wiki/domains/design-references/<slug>.md`, template `packs/design-frontend/templates/design-reference.md`):
+  what to take, tokens, motion timings, why it works, what not to copy. Reuse an existing note
+  (add the project under "Used in"), create a missing one during research. The direction names
+  2–4 breakdown notes, not just galleries — taste accumulates across projects.
+- Record chosen references per project (project vault / `DESIGN.md`), with the reason and links to the breakdowns.
 - New sources: add them here and to vault [[domains/design-references]] in the same change.
 
 ## Component architecture — Atomic Design (binding, ALL repos and projects)
