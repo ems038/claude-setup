@@ -11,7 +11,7 @@ export function AgentsPane(E: Kit, m: AgentsModel, columns: number, surface: Sur
     E.Text({ bold: true, children: m.title }),
     E.Box({ gap: 1, children: [StatCard(E, 'Cost', m.cards.cost), StatCard(E, 'Tokens', m.cards.tokens), StatCard(E, 'Time', m.cards.time), StatCard(E, 'SP', m.cards.points)] }),
     sec('Sessions', m.sessions.length), ...m.sessions.map((s) => SessionRow(E, s)),
-    ...(m.error ? [E.Text({ color: 'red', children: `! ${m.error}` })] : []),
+    ...(m.error ? [E.Text({ dimColor: true, children: `! ${m.error}` })] : []),
     sec('Running', m.running.length), ...m.running.map((a) => AgentRow(E, a, columns, surface)),
     sec('Finished', m.finished.length), ...m.finished.map((a) => AgentRow(E, a, columns, surface)),
     sec('Planned', m.planned.length),

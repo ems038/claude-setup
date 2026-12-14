@@ -18,7 +18,7 @@ export function OverviewPane(E: Kit, a: AgentsModel, band: BandModel | null, col
   const agents = [
     ...a.sessions.map((s) => SessionRow(E, s)),
     ...helpers,
-    ...(a.error ? [E.Text({ color: 'red', children: `! ${a.error}` })] : []),
+    ...(a.error ? [E.Text({ dimColor: true, children: `! ${a.error}` })] : []),
   ]
   const progress = band
     ? [E.Text({ children: [E.Text({ bold: true, children: band.title }), E.Text({ dimColor: true, children: `  ${band.done}/${band.total} · ${band.pct}%` })] }), Bar(E, band.done / band.total, Math.max(8, Math.min(32, inner)), THEME.purple),

@@ -5,7 +5,7 @@
     {
       "name": "agent-governor",
       "source": "./packs/agent-governance/plugins/agent-governor",
-      "description": "Agent governance mod: spawn/commit/ralph guards, watchdog + manager incidents, agent-board pane"
+      "description": "Agent governance mod: spawn/commit/ralph guards for in-process helpers, agent-board and overview panes for agent sessions"
     },
     {
       "name": "filetree",

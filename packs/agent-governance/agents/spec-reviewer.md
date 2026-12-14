@@ -1,7 +1,7 @@
 ---
 name: spec-reviewer
 description: Reviews one task's diff against its brief (spec compliance and obvious quality issues). Dispatched by the orchestrator only.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Write
 model: opus
 effort: medium
 ---
@@ -16,6 +16,7 @@ Only critical/important findings block. Never edit files.
 ## Output contract
 
 - Work only on the task in your prompt and only in its allowed paths.
+- Write only `.claude/agent-report.json`; change no other file.
 - Edit files with Edit/Write; never rewrite files through shell heredocs.
 - Keep tool output short: pipe long output through `tail -n 40` or `grep`.
 - Never run `git commit` or `git push`.

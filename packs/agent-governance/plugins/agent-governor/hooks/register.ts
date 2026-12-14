@@ -21,6 +21,7 @@ const DASHBOARD_URL = 'http://localhost:4981'
 // An agent the harness no longer lists and that has done nothing for this long has ended.
 const IDLE_DONE_MS = 120_000
 const SESSIONS_EVERY_MS = 3000
+const SESSIONS_FILE = '.superpowers/runs/sessions.json' // agent-board's run state (bin/lib/state.ts)
 const SESSION_PANES = new Set(['agent-board', 'overview'])
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
 const TASK_TOOLS = new Set(['TaskCreate', 'TaskUpdate', 'TodoWrite'])
@@ -59,11 +60,16 @@ async function loadHeader($: Api): Promise<void> {
 }
 
 async function refreshSessions($: Api): Promise<void> {
-  sessions = await loadSessions(async (cmd) => {
-    const r = await $.process.run(cmd, { cwd: state.cwd, timeoutMs: 5000 })
-    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || `exit ${r.exitCode}`)
-    return r.stdout
-  })
+  // No run state, no sessions: an idle project starts no agent-board process per poll.
+  let hasRun = true
+  try { hasRun = await $.fs.exists(SESSIONS_FILE) } catch { /* unknown: poll as before */ }
+  sessions = hasRun
+    ? await loadSessions(async (cmd) => {
+      const r = await $.process.run(cmd, { cwd: state.cwd, timeoutMs: 5000 })
+      if (r.exitCode !== 0) throw new Error(r.stderr.trim() || `exit ${r.exitCode}`)
+      return r.stdout
+    }, sessions)
+    : []
   redraw($)
 }
 
@@ -124,7 +130,8 @@ export function register(on: On): void {
     return next(e)
   })
 
-  // Roster roles run as their own sessions (agent-spawn); only built-in helpers run in-process.
+  // Dev roster roles run as their own sessions (agent-spawn); built-in helpers and the paper-review team
+  // (workflows/paper-review.js) run in-process.
   on('agent.spawn', async ($, e, next) => {
     const deny = spawnDeny(e.subagentType)
     if (deny) return { deny }

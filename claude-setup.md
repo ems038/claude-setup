@@ -54,7 +54,7 @@ to change something.
 | `packs/latex/` | install.md (per OS) + rules.md (.tex working rules) |
 | `packs/academic/` | rules.md (academic tone, ISO 690, Q1/Q2) + prisma.md (PRISMA 2020) + thesis-structure.md (institution-neutral thesis/dissertation structure, ISO 7144/690/214 — adapt to your institution) |
 | `packs/context-management/` | obsidian.md (vault structure) + graphify.md |
-| `packs/agent-governance/` | rules.md (constitution), agents/ (roles), workflows/phase-run.js, plugins/agent-governor (mod: guards, story points, manager pauses, panes), TEAM/, install.sh + install.md |
+| `packs/agent-governance/` | rules.md (constitution), agents/ (roles), skills/phase-run (manager runs agent sessions), bin/ (agent-spawn, agent-send, agent-merge, agent-board, agent-tmux, agent-meter), workflows/paper-review.js, plugins/agent-governor (mod: guards, agent-board and overview panes), TEAM/, install.sh + install.md |
 | `claude/` | settings.template.json, statusline.sh, hooks/, commands/, skills/ (chrome-debug, graphify) — head contract `docs/skill-authoring.md`, lint `scripts/check-skill-heads.sh` |
 | `claude/hooks/` | enforcement + memory hooks (secret-scan, vault-commit-guard, pre-compact reminder, session-load) |
 

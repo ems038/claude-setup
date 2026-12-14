@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -44,6 +44,16 @@ test('install links the agent CLIs and wires the agent hooks once, even when run
   expect(guardGroup.matcher).toBe('Bash|Edit|Write|MultiEdit|NotebookEdit')
   // the manager skill that runs a phase as agent sessions
   expect(readFileSync(join(target, 'skills', 'phase-run', 'SKILL.md'), 'utf8')).toMatch(/^name: phase-run$/m)
+})
+
+test('install removes the retired subagent workflow from an older install', () => {
+  const target = mkdtempSync(join(tmpdir(), 'install-'))
+  const retired = join(target, 'workflows', 'phase-run' + '.js') // from parts: the retirement grep must not match this file
+  mkdirSync(join(target, 'workflows'))
+  writeFileSync(retired, 'export const meta = {}')
+  expect(Bun.spawnSync(['bash', INSTALL, '--target', target]).exitCode).toBe(0)
+  expect(existsSync(retired)).toBe(false)
+  expect(existsSync(join(target, 'workflows', 'paper-review.js'))).toBe(true)
 })
 
 test('install keeps user telemetry choices, dedupes moved hook paths, remembers AIOS_URL and writes settings atomically', () => {

@@ -47,14 +47,33 @@ test('spawns a background session with the exact flags and records it', async ()
   expect(rec.worktree).toBe(join(root, '.claude/worktrees/implementer-t1'))
 })
 
+// Four running reviewer records a–d; `claude agents` lists the given rows plus the session a spawn starts.
+function fourReviewers(root: string, deps: Deps, rows: object[] | null) {
+  const sessions: Record<string, any> = {}
+  for (const n of ['a', 'b', 'c', 'd']) sessions[`code-reviewer-${n}`] = { name: `code-reviewer-${n}`, role: 'code-reviewer', status: 'running', allowedPaths: [], sessionId: `${n.repeat(4)}0000-x` }
+  writeState(root, { run: 'r', sessions })
+  deps.runClaude = async (args) => args[0] === 'agents'
+    ? rows ? { code: 0, stdout: JSON.stringify([...rows, { id: '1234abcd', sessionId: '1234abcd-5555-6666', pid: 9, state: 'working' }]), stderr: '' } : { code: 1, stdout: '', stderr: 'down' }
+    : { code: 0, stdout: '  claude attach 1234abcd    open in this terminal\n', stderr: '' }
+}
+const row = (n: string, pid: number | null, state: string) => ({ id: `${n.repeat(4)}0000`, sessionId: `${n.repeat(4)}0000-x`, pid, state })
+
 test('refuses a fifth running session', async () => {
   const { root, brief, deps } = setup()
-  const sessions: Record<string, any> = {}
-  for (const n of ['a', 'b', 'c', 'd']) sessions[`code-reviewer-${n}`] = { name: `code-reviewer-${n}`, role: 'code-reviewer', status: 'running', allowedPaths: [] }
-  writeState(root, { run: 'r', sessions })
+  fourReviewers(root, deps, ['a', 'b', 'c', 'd'].map((n) => row(n, 100, 'working')))
   const res = await spawnAgent(['implementer', 'T1', '--brief', brief, '--paths', 'src/'], root, deps)
   expect(res.code).toBe(1)
   expect(res.out).toContain('4 agents')
+})
+
+test('only really live sessions hold a slot: finished reviewers waiting for removal do not', async () => {
+  const live = setup()
+  fourReviewers(live.root, live.deps, [row('a', 100, 'working'), row('b', 101, 'done'), row('c', null, 'working'), row('d', 102, 'blocked')])
+  expect(await spawnAgent(['implementer', 'T1', '--brief', live.brief, '--paths', 'src/'], live.root, live.deps)).toEqual({ code: 0, out: 'implementer-t1' })
+  // `claude agents` unreadable: every active record counts (fails closed)
+  const blind = setup()
+  fourReviewers(blind.root, blind.deps, null)
+  expect((await spawnAgent(['implementer', 'T1', '--brief', blind.brief, '--paths', 'src/'], blind.root, blind.deps)).out).toContain('4 agents')
 })
 
 test('refuses overlapping writer paths', async () => {
@@ -168,6 +187,19 @@ test('allowed paths may not cover .claude/ (live-reloaded settings, hooks run un
   for (const p of ['.claude/', '.claude/settings.json', './.claude', '.']) {
     const res = await spawnAgent(['implementer', `T-${p.length}`, '--brief', brief, '--paths', p], root, deps)
     expect({ p, code: res.code }).toEqual({ p, code: 1 })
+  }
+})
+
+test('allowed paths are root-relative: an absolute path under the root is rewritten, outside it or with .. refused', async () => {
+  const { root, brief, calls, deps } = setup()
+  const ok = await spawnAgent(['implementer', 'abs', '--brief', brief, '--paths', join(root, 'src/a/'), 'tests/a/'], root, deps)
+  expect(ok.code).toBe(0)
+  expect(readState(root).sessions['implementer-abs'].allowedPaths).toEqual(['src/a/', 'tests/a/'])
+  expect(calls.find((c) => c[0] === '--bg')!.at(-1)).toContain('Allowed paths: src/a/, tests/a/.')
+  for (const [p, why] of [['/etc/', 'outside the project root'], [`${root}-other/src/`, 'outside the project root'], ['src/../../x/', '..'], ['..', '..'], [`${root}/src/../..`, '..']]) {
+    const res = await spawnAgent(['implementer', `bad-${p.length}`, '--brief', brief, '--paths', p], root, deps)
+    expect({ p, code: res.code }).toEqual({ p, code: 1 })
+    expect(res.out).toContain(why)
   }
 })
 

@@ -37,7 +37,8 @@ export class Ledger {
     if (answer) s.lastAnswer = answer
     if (usage) {
       const ctx = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens
-      const total = ctx + usage.output_tokens
+      // Story points follow spend: a cache read counts at 10 %, like CACHE_READ_WEIGHT in bin/lib/meter.ts.
+      const total = usage.input_tokens + usage.cache_creation_input_tokens + usage.output_tokens + 0.1 * usage.cache_read_input_tokens
       s.tokens += total; s.context = ctx; s.cost += costOf(usage.model ?? s.model, usage)
       this.phaseTokens += total
       this.perTask.set(s.task, this.taskTokens(s.task) + total)

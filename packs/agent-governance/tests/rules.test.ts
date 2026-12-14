@@ -27,6 +27,8 @@ test('constitution covers the binding rulings', () => {
     'fix_rounds_max` (default 3)',
     'At most 3 re-briefs',
     'never told its points',
+    'the paper-review team runs in-process',
+    'cannot be caught by name',
   ]) expect(rules).toContain(needle)
 })
 

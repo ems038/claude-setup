@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { attentionPanes, boardRows, counts, forwardPayload, renderTable, type BoardRow } from '../../bin/agent-board.ts'
+import { attentionPanes, boardRows, counts, forwardPayload, listAgents, renderTable, type BoardRow } from '../../bin/agent-board.ts'
 import { writeState } from '../../bin/lib/state.ts'
 
 function setup() {
@@ -36,6 +36,16 @@ test('joins run state, claude agents and meters into rows', () => {
   expect(rev.status).toBe('lost')
   expect(rev.spSpent).toBeNull()
   expect(rows.find((r) => r.name === 'mechanic-old')!.status).toBe('merged')
+})
+
+test('claude agents runs only when the run state has sessions', () => {
+  const calls: string[][] = []
+  const spawn = (argv: string[]) => { calls.push(argv); return '[{"id":"aaaaaaaa"}]' }
+  expect(listAgents(mkdtempSync(join(tmpdir(), 'no-run-')), spawn)).toEqual([])
+  expect(calls).toEqual([])
+  const { root } = setup()
+  expect(listAgents(root, spawn)).toEqual([{ id: 'aaaaaaaa' }])
+  expect(calls).toEqual([['claude', 'agents', '--json', '--cwd', root]])
 })
 
 test('the table fits 80 columns and shows unknown spend as ?', () => {
@@ -93,4 +103,17 @@ test('forwardPayload: board rows of agent sessions only — no merged rows, no r
   expect({ role: row.role, round: row.round, spTotal: row.spTotal, spSpent: row.spSpent, state: row.state }).toEqual({ role: 'implementer', round: 1, spTotal: 2, spSpent: 1.2, state: 'working' })
   expect(JSON.stringify(payload)).not.toContain('my-chat')
   expect(JSON.stringify(payload)).not.toContain('"pid"')
+})
+
+test('forwardPayload: report text is cleaned and capped at 200; local-only projects (.claude/vault.json) are never forwarded', () => {
+  const { root, meters } = setup()
+  const wt = join(root, '.claude/worktrees/implementer-parser-with-a-very-long-task-name/.claude')
+  writeFileSync(join(wt, 'agent-report.json'), JSON.stringify({ status: 'done', summary: `ok\x1b]52;c;ZXZpbA==\x07\x9b${'x'.repeat(500)}` }))
+  const agents = [{ id: 'aaaaaaaa', sessionId: 'aaaaaaaa-1', state: 'working', waitingFor: null, cwd: root }]
+  const report = forwardPayload(agents, meters).agents.find((r) => r.name.startsWith('implementer'))!.lastReport!
+  expect(report).not.toMatch(/[\x00-\x1f\x7f-\x9f]/)
+  expect(report.startsWith('okxxx')).toBe(true)
+  expect(report).toHaveLength(200)
+  writeFileSync(join(root, '.claude/vault.json'), JSON.stringify({ path: 'vault', reason: 'client NDA' }))
+  expect(forwardPayload(agents, meters).agents).toEqual([])
 })

@@ -50,7 +50,9 @@ this session. After the run is accepted and committed, delete the file.
   `agent-spawn <role> <task> --brief <file> --paths <globs…> --points <n>` (design:
   `docs/superpowers/specs/2026-12-13-agent-sessions-design.md`). No in-process subagents and
   no agent teams for roster roles (the governor mod denies roster roles through the Agent tool
-  with the `agent-spawn` hint).
+  with the `agent-spawn` hint, also under a plugin prefix or another case). Exception until a
+  later plan: the paper-review team runs in-process inside `workflows/paper-review.js`.
+  A prompt that tells a built-in helper to act as a roster role cannot be caught by name.
 - Only roster roles from `~/.claude/agents/` are used; the session name is `<role>-<task>`,
   its branch `worktree-<role>-<task>`. Model and effort come from the role definition.
 - Agents run in bypass mode, supervised by the **manager session** (not Matej): the manager
@@ -70,7 +72,8 @@ this session. After the run is accepted and committed, delete the file.
 - Hand-back: the agent writes `.claude/agent-report.json` (`status, summary, files, tests,
   concerns`) or `.claude/agent-question.md` and stops. Nobody reads another agent's
   transcript.
-- At most 4 agent sessions at once; writers' paths never overlap (`agent-spawn` refuses).
+- At most 4 live agent sessions at once (finished reviewers waiting for removal do not count);
+  writers' paths never overlap (`agent-spawn` refuses).
 - Overview: `agent-board` (table / `--json` / `--counts`), `agent-tmux` (manager left, board
   right, attach panes for blocked agents, at most 3). Matej may type into any agent pane; that
   is recorded as an owner intervention and does not count as a round.

@@ -17,6 +17,9 @@ describe('P5 fixes: commit guard fails closed for subagents', () => {
   test('remote writes and nested sessions', () => {
     for (const cmd of ['gh pr create -t x', 'gh pr merge 3', 'gh api repos/x', 'gh repo sync', 'claude -p "do it"', 'cd x && claude --resume']) expect(isEscapeCommand(cmd)).toBe(true)
     for (const cmd of ['gh pr view 3', 'echo claude', 'cat CLAUDE.md']) expect(isEscapeCommand(cmd)).toBe(false)
+    // in-process helpers never drive agent sessions; reading the CLIs' sources stays allowed
+    for (const cmd of ['agent-spawn implementer t1 --brief b.md', 'cd x && agent-send fixer-p1 --message go', '~/.local/bin/agent-merge x', 'bun bin/agent-spawn.ts x']) expect(isEscapeCommand(cmd)).toBe(true)
+    for (const cmd of ['cat bin/agent-spawn.ts', 'grep -n agent-send SKILL.md', 'agent-board --json']) expect(isEscapeCommand(cmd)).toBe(false)
     expect(isGuardedMcpTool('mcp__plugin_github_github__merge_pull_request')).toBe(true)
     expect(isGuardedMcpTool('mcp__plugin_github_github__get_file_contents')).toBe(false)
   })

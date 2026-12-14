@@ -11,7 +11,7 @@ import { ACTIVE, MAX_ROUNDS, MAX_RUNNING, OPEN, pathsOverlap, readState, session
 export type ClaudeResult = { code: number; stdout: string; stderr: string }
 export type RunClaude = (args: string[], cwd: string) => Promise<ClaudeResult>
 export type Deps = { agentsDir: string; now: () => string; runClaude: RunClaude; sleep?: (ms: number) => Promise<void> }
-type Listed = { id?: string; sessionId?: string; pid?: number | null }
+type Listed = { id?: string; sessionId?: string; pid?: number | null; state?: string | null }
 
 const WRITERS = new Set(['implementer', 'mechanic', 'designer', 'motion-designer', 'fixer', 'simplifier', 'paper-editor'])
 // Deny rules hold even in bypass mode: defense in depth next to the agent-guard hook. The sandbox
@@ -135,6 +135,13 @@ async function spawnLocked(a: NonNullable<ReturnType<typeof parse>>, root: strin
   const name = sessionName(a.role, a.task)
   const spaced = a.paths.find((p) => /\s/.test(p))
   if (spaced) return { code: 1, out: `refused: allowed path "${spaced.slice(0, 80)}" contains whitespace — pass each path as its own argument (zsh does not split $VAR)` }
+  // Allowed paths are relative to the root: the guard and agent-merge compare them with repo paths.
+  const dotdot = a.paths.find((p) => p.split('/').includes('..'))
+  if (dotdot) return { code: 1, out: `refused: allowed path "${dotdot.slice(0, 80)}" has a .. segment — give a path inside the project root` }
+  const prefix = root.endsWith('/') ? root : `${root}/`
+  const outside = a.paths.find((p) => isAbsolute(p) && p !== root && !p.startsWith(prefix))
+  if (outside) return { code: 1, out: `refused: allowed path "${outside.slice(0, 80)}" is outside the project root ${root} — allowed paths are relative to the root` }
+  a.paths = a.paths.map((p) => (isAbsolute(p) ? p.slice(prefix.length) || '.' : p))
   const covers = a.paths.find((p) => pathsOverlap([p], ['.claude/']))
   if (covers) return { code: 1, out: `refused: allowed path ${covers} covers .claude/ (settings there reload live and their hooks run unsandboxed)` }
   const state = readState(root)
@@ -152,7 +159,12 @@ async function spawnLocked(a: NonNullable<ReturnType<typeof parse>>, root: strin
   if (state.sessions[name] && OPEN.has(state.sessions[name].status)) return { code: 1, out: `duplicate: ${name} is ${state.sessions[name].status} and not merged` }
   if (existsSync(join(root, WORKTREES_DIR, name))) return { code: 1, out: `refused: worktree exists for ${name}; merge or remove it first` }
   const live = Object.values(state.sessions).filter((s) => ACTIVE.has(s.status))
-  if (live.length >= MAX_RUNNING) return { code: 1, out: `refused: ${MAX_RUNNING} agents already running` }
+  // A slot is held only by a session that really runs (listed, a process, not done): finished gate
+  // reviewers waiting for removal do not count. Without a listing every active record counts.
+  const running = rows
+    ? live.filter((s) => rows.some((r) => (r.sessionId === s.sessionId || r.id === s.sessionId?.slice(0, 8)) && r.pid != null && r.state !== 'done'))
+    : live
+  if (running.length >= MAX_RUNNING) return { code: 1, out: `refused: ${MAX_RUNNING} agents already running` }
   if (WRITERS.has(a.role)) {
     const clash = live.find((s) => WRITERS.has(s.role) && pathsOverlap(s.allowedPaths, a.paths))
     if (clash) return { code: 1, out: `refused: paths overlap with ${clash.name}` }

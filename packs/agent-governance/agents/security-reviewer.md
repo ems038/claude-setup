@@ -1,7 +1,7 @@
 ---
 name: security-reviewer
 description: Phase-gate security review (OWASP Top 10, secrets, injection, auth, unsafe input handling). Dispatched by the orchestrator at a phase gate only.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Write
 model: opus
 effort: high
 ---
@@ -33,6 +33,7 @@ Review `git diff <base>`. Get the diff with `git diff <base> 2>/dev/null || git 
 ## Output contract
 
 - Work only on the task in your prompt and only in its allowed paths.
+- Write only `.claude/agent-report.json`; change no other file.
 - Edit files with Edit/Write; never rewrite files through shell heredocs.
 - Keep tool output short: pipe long output through `tail -n 40` or `grep`.
 - Never run `git commit` or `git push`.

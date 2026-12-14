@@ -40,12 +40,16 @@ export function boardRows(root: string, agents: AgentRow[], meterDir: string): B
 }
 
 /** What agent-meter forwards to aios: board rows of the runs the listed sessions were launched from
- * (their cwd is the project root). Merged rows and every other Claude session on the machine stay local. */
+ * (their cwd is the project root). Merged rows, every other Claude session on the machine and local-only
+ * projects (`.claude/vault.json`: client NDA, employer, personal finance) stay local. */
 export function forwardPayload(agents: (AgentRow & { cwd?: string })[], meterDir: string): { agents: BoardRow[]; meters: Record<string, never> } {
   const cwds = new Set(agents.map((a) => a.cwd).filter((c): c is string => !!c))
-  const roots = [...cwds].filter((c) => existsSync(join(c, SESSIONS_FILE)))
+  const roots = [...cwds].filter((c) => existsSync(join(c, SESSIONS_FILE)) && !existsSync(join(c, '.claude/vault.json')))
   const rows = roots.flatMap((root) => boardRows(root, agents, meterDir))
-  return { agents: rows.filter((r) => r.status !== 'merged'), meters: {} }
+  return {
+    agents: rows.filter((r) => r.status !== 'merged').map((r) => ({ ...r, lastReport: r.lastReport === null ? null : clean(r.lastReport).slice(0, 200) })),
+    meters: {},
+  }
 }
 
 // agent-controlled text: strip C0/C1 controls so a report cannot drive the terminal (OSC 52 etc.)
@@ -84,9 +88,10 @@ export function attentionPanes(rows: BoardRow[], tmux: (args: string[]) => strin
   }
 }
 
-function listAgents(root: string): AgentRow[] {
-  const p = Bun.spawnSync(['claude', 'agents', '--json', '--cwd', root])
-  try { return JSON.parse(p.stdout.toString() || '[]') } catch { return [] }
+/** `claude agents` only when the run state has sessions: polling an idle project starts no claude process. */
+export function listAgents(root: string, spawn = (argv: string[]) => Bun.spawnSync(argv).stdout.toString()): AgentRow[] {
+  if (!Object.keys(readState(root).sessions).length) return []
+  try { return JSON.parse(spawn(['claude', 'agents', '--json', '--cwd', root]) || '[]') } catch { return [] }
 }
 
 if (import.meta.main) {

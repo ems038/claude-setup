@@ -28,7 +28,14 @@ describe('ledger', () => {
     l.register('a2', 'spec-reviewer', 'T17', 'opus', ROSTER['spec-reviewer'])
     l.recordStep('a1', u(1000), 'hi')
     l.recordStep('a2', u(3000), 'there')
-    expect([l.ensure('a1').tokens, l.ensure('a2').context, l.taskTokens('T17'), l.phaseTokens]).toEqual([1000, 3000, 4000, 4000])
+    // cache reads count at 10 % (bin/lib/meter.ts); the context gauge stays raw
+    expect([l.ensure('a1').tokens, l.ensure('a2').context, l.taskTokens('T17'), l.phaseTokens]).toEqual([100, 3000, 400, 400])
+  })
+  test('story-point tokens weigh cache reads at 10 %, everything else in full', () => {
+    const l = new Ledger()
+    l.register('a1', 'implementer', 'T1', 'opus', ROSTER.implementer)
+    l.recordStep('a1', { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 30 }, '')
+    expect([l.ensure('a1').tokens, l.ensure('a1').context, l.taskTokens('T1')]).toEqual([160, 1040, 160])
   })
   test('unknown agents get default limits', () => {
     expect(new Ledger().ensure('w9').role).toBe('workflow')

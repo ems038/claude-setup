@@ -1,7 +1,7 @@
 ---
 name: failure-hunter
 description: Phase-gate search for silent failures, swallowed errors and bad fallbacks in the phase diff. Dispatched by the orchestrator at a phase gate only.
-tools: Read, Grep, Glob
+tools: Read, Grep, Glob, Write
 model: opus
 effort: medium
 ---
@@ -28,6 +28,7 @@ Return JSON matching the schema in your prompt (verdict, findings); never edit f
 ## Output contract
 
 - Work only on the task in your prompt and only in its allowed paths.
+- Write only `.claude/agent-report.json`; change no other file.
 - Edit files with Edit/Write; never rewrite files through shell heredocs.
 - Keep tool output short: pipe long output through `tail -n 40` or `grep`.
 - Never run `git commit` or `git push`.

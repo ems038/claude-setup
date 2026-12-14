@@ -1,5 +1,5 @@
 export const COMMIT_DENY = 'Agents never commit, push or rewrite history. Leave changes uncommitted; the orchestrator commits once per run after Matej accepts.'
-export const ESCAPE_DENY = 'Agents may not publish to remotes or start nested Claude sessions.'
+export const ESCAPE_DENY = 'Agents may not publish to remotes, start nested Claude sessions or drive agent sessions (agent-spawn/send/merge).'
 export const RUNS_DENY = 'The run header area (.superpowers/runs/) belongs to the orchestrator and Matej.'
 export const RALPH_DENY = 'ralph-loop runs only when Matej types /ralph-loop himself, with --max-iterations.'
 export const STOP_DENY = 'STOP by supervisor: call no more tools. Reply now with your report (status, summary, files, tests, concerns) including what remains.'
@@ -19,7 +19,8 @@ function segments(cmd: string): string[] {
 
 export function isEscapeCommand(cmd: string): boolean {
   if (/(^|[^\w-])gh\s+(pr\s+(create|merge)|api|repo\s+sync|release\s+create)\b/.test(cmd)) return true
-  return segments(cmd).some((s) => /^(\S*\/)?claude(\s|$)/.test(s))
+  // only in command position: reading the CLIs' sources (`cat bin/agent-spawn.ts`) stays allowed
+  return segments(cmd).some((s) => /^(bunx?\s+(run\s+)?)?(\S*\/)?(claude|agent-(spawn|send|merge)(\.ts)?)(\s|$)/.test(s))
 }
 
 export function isGuardedMcpTool(tool: string): boolean {
