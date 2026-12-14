@@ -16,12 +16,17 @@ export function tmuxLayout(root: string, env: Record<string, string | undefined>
     if (current !== session) return { code: 1, out: `inside tmux session "${current}"; open the agents layout with: tmux switch-client -t ${session} (create it first from outside tmux with agent-tmux)` }
   }
   if (tmux(['has-session', '-t', session]).code !== 0) {
-    tmux(['new-session', '-d', '-s', session, '-c', root, '-n', 'agents', '-x', '200', '-y', '50', 'claude'])
+    // Claude Code detects the terminal outside tmux (for images) at start: wait for a client first
+    const manager = `until tmux list-clients -t '=${session}' -F x | grep -q x; do sleep 0.2; done; exec claude`
+    tmux(['new-session', '-d', '-s', session, '-c', root, '-n', 'agents', '-x', '200', '-y', '50', manager])
     tmux(['split-window', '-h', '-t', `${session}:agents`, '-c', root, '-l', '50%', 'agent-board --watch 3'])
     tmux(['set-option', '-t', session, 'status-right', `#(cd '${root}' && agent-board --counts) %H:%M`])
     tmux(['set-option', '-t', session, 'status-interval', '5'])
     tmux(['select-pane', '-t', `${session}:agents.0`, '-T', 'manager'])
   }
+  // images (kitty graphics from Claude Code and mods) pass through to Ghostty
+  tmux(['set-option', '-w', '-t', `${session}:agents`, 'allow-passthrough', 'on'])
+  tmux(['set-option', '-s', 'focus-events', 'on'])
   if (!env.TMUX) tmux(['attach-session', '-t', session])
   return { code: 0, out: session }
 }
