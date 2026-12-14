@@ -1,0 +1,1 @@
+{ "name": "filetree", "version": "0.1.0", "description": "Compact project tree coloured by what Claude did to each file this session (read, edited, created, committed) and its git state; Enter shows the diff", "author": { "name": "Matej Hirnšal" } }

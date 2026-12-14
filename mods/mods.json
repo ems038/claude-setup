@@ -1,0 +1,65 @@
+{
+  "installed_by_default": "true when a claude-setup bundle installs or enables the mod without asking",
+  "mods": [
+    {
+      "name": "filetree",
+      "source": "claude-setup marketplace: ./mods/filetree",
+      "ref": "this repo (version 0.1.0)",
+      "installed_by_default": false,
+      "builtin": false,
+      "install": "claude plugin install filetree@claude-setup",
+      "purpose": "Compact project tree in a /files pane, coloured by what Claude read, edited, created or committed this session, plus git state; Enter on a file shows its diff",
+      "risks": "Runs read-only git commands (rev-parse, ls-files, status, log, diff) through process.run, at most every 3 s and only after the pane was opened; reads a file when you open it; writes nothing; no network"
+    },
+    {
+      "name": "agent-governor",
+      "source": "claude-setup marketplace: ./packs/agent-governance/plugins/agent-governor",
+      "ref": "this repo (version 0.1.1)",
+      "installed_by_default": true,
+      "builtin": false,
+      "install": "claude plugin install agent-governor@claude-setup (agent-governance bundle)",
+      "purpose": "Agent governance: spawn, commit and ralph guards, watchdog, manager incidents, agent-board and overview panes, task band",
+      "risks": "Denies tool calls (commit, publish, nested sessions, run-header edits) for subagents; an incident calls the opus model and asks you; appends to .superpowers/runs/incidents.jsonl"
+    },
+    {
+      "name": "cache-tax",
+      "source": "karanb192/claude-code-mods marketplace (upstream karanb192/cache-tax)",
+      "ref": "not pinned: marketplace HEAD at install time",
+      "installed_by_default": false,
+      "builtin": false,
+      "install": "claude plugin marketplace add karanb192/claude-code-mods && claude plugin install cache-tax@claude-code-mods",
+      "purpose": "Cold-send guard: warns before a send that would miss the prompt cache",
+      "risks": "Third-party and unpinned; keep-warm costs tokens: use /keepwarm 90m before a break only, never /keepwarm always"
+    },
+    {
+      "name": "cc-plugin-you-should-know",
+      "source": "built into Claude Code",
+      "ref": "ships with Claude Code",
+      "installed_by_default": false,
+      "builtin": true,
+      "install": "/plugin enable cc-plugin-you-should-know@builtin",
+      "purpose": "Heads-up side agent that points out things worth knowing during a session",
+      "risks": "Costs tokens on every turn it runs; check its share in /usage after a week"
+    },
+    {
+      "name": "cc-plugin-easel",
+      "source": "built into Claude Code",
+      "ref": "ships with Claude Code",
+      "installed_by_default": false,
+      "builtin": true,
+      "install": "/plugin enable cc-plugin-easel@builtin",
+      "purpose": "Built-in mod that registers its own tools through $.tool.register",
+      "risks": "Adds tools to every session it is enabled in"
+    },
+    {
+      "name": "cc-intelligent-ui",
+      "source": "razorback16/cc-intelligent-ui, local clone ~/.local/share/claude-mods/cc-intelligent-ui",
+      "ref": "0731fc0b3d563e4ac28f7cba5d4421068f40b73b",
+      "installed_by_default": false,
+      "builtin": false,
+      "install": "check out the pinned ref in the local clone, then claude plugin marketplace add ~/.local/share/claude-mods/cc-intelligent-ui && claude plugin install cc-intelligent-ui@razorback16",
+      "purpose": "Draws Claude's answers as rendered Markdown pictures in the terminal, with live Typst for diagrams, charts and math",
+      "risks": "Third-party; uses the clipboard and terminal image protocols; install only from the pinned local clone, never with site/install.sh (it fetches unpinned code)"
+    }
+  ]
+}
