@@ -1,6 +1,6 @@
 import type { On } from 'claude-code'
-import { diffArgv, logArgv, lsFilesArgv, parseLog, parseLsFiles, parseStatus, rootArgv, statusArgv } from '../src/git.ts'
-import { addListing, buildRows, capRows, clipSource, counts, diffHunks, emptyState, markOf, markTool, relPath, setFiles, toggle } from '../src/model.ts'
+import { diffArgv, failure, logArgv, lsFilesArgv, parseLog, parseLsFiles, parseStatus, rootArgv, statusArgv } from '../src/git.ts'
+import { addListing, buildRows, capRows, clipSource, counts, diffHunks, emptyState, isSecret, markOf, markTool, previewRefusal, relPath, setFiles, toggle } from '../src/model.ts'
 import { type DiffData, DiffView } from '../src/ui/DiffView.ts'
 import type { Kit } from '../src/ui/Row.ts'
 import { TreePane } from '../src/ui/TreePane.ts'
@@ -16,13 +16,17 @@ const GIT_TIMEOUT_MS = 8000
 // Mods rule: `$` never crosses an import, so every API call stays in this file. State is memory only.
 const st = emptyState()
 const SINCE = new Date().toISOString() // the mod loads with the session: commits after this count as "committed"
-const ui = { filter: '', changedOnly: false, diff: null as DiffData | null }
+const ui = { filter: '', changedOnly: false, diff: null as DiffData | null, focus: '' } // focus: the file a diff was opened from
 const listed = new Set<string>() // folders listed so far when the project is not a git repo
 let rooted: Promise<void> | null = null
 let opened = false
 let stale = false
 let refreshing = false
+let loaded = false // the first refresh has completed
+let lastError = '' // `<command> failed: <first stderr line>` of the last refresh, shown above the rows
 let lastRefresh = 0
+
+const why = (err: unknown) => String((err as Error)?.message ?? err).split('\n')[0]
 
 function redraw($: Api): void {
   try { $.ui.invalidate('ui.render') } catch { /* no surface */ }
@@ -51,12 +55,14 @@ async function refresh($: Api): Promise<void> {
   if (refreshing) { stale = true; return }
   refreshing = true
   stale = false
-  lastRefresh = Date.now()
+  let error = ''
   try {
+    lastRefresh = await $.clock.now() // the engine's clock, which a host test can move
     await ensureRoot($)
     if (st.isRepo) {
-      const run = (argv: string[]) => $.process.run(argv, { timeoutMs: GIT_TIMEOUT_MS })
-      const [ls, status, log] = await Promise.all([run(lsFilesArgv(st.root)), run(statusArgv(st.root)), run(logArgv(st.root, SINCE))])
+      const argvs = [lsFilesArgv(st.root), statusArgv(st.root), logArgv(st.root, SINCE)]
+      const [ls, status, log] = await Promise.all(argvs.map((argv) => $.process.run(argv, { timeoutMs: GIT_TIMEOUT_MS })))
+      error = [ls, status, log].map((r, i) => (r.exitCode === 0 ? '' : failure(argvs[i], r.stderr))).find(Boolean) ?? ''
       if (status.exitCode === 0) { const s = parseStatus(status.stdout); st.branch = s.branch; st.git = s.files }
       // Status paths join the listing so a staged deletion still shows its row.
       if (ls.exitCode === 0) setFiles(st, [...parseLsFiles(ls.stdout), ...st.git.keys()])
@@ -64,20 +70,30 @@ async function refresh($: Api): Promise<void> {
     } else {
       setFiles(st, [])
       st.dirs.clear()
-      for (const dir of new Set(['', ...listed])) await listDir($, dir).catch(() => listed.delete(dir))
+      for (const dir of new Set(['', ...listed])) {
+        await listDir($, dir).catch((err) => { listed.delete(dir); error ||= `list ${dir || '.'} failed: ${why(err)}` })
+      }
     }
-  } catch { /* best effort: keep the last good state */ } finally { refreshing = false }
+  } catch (err) { error = `refresh failed: ${why(err)}` /* keep the last good state */ } finally { refreshing = false; loaded = true }
+  lastError = error
   redraw($)
 }
 
 // Never poll git faster than every REFRESH_MS; a request inside the window waits for the session tick.
-function maybeRefresh($: Api): void {
-  if (opened && stale && Date.now() - lastRefresh >= REFRESH_MS) void refresh($)
+// A closed or unplaced pane runs no git: `opened` resets and its next render refreshes again.
+async function maybeRefresh($: Api): Promise<void> {
+  if (!opened || !stale || (await $.clock.now()) - lastRefresh < REFRESH_MS) return
+  const panes = await $.ui.panes().catch(() => [])
+  if (panes.some((p) => p.id === PANE && p.isPlaced)) await refresh($)
+  else opened = false
 }
 
+// Draw the arrow at once; a plain folder's listing follows.
 async function openDir($: Api, path: string): Promise<void> {
   toggle(st, path)
-  if (!st.isRepo && st.open.has(path) && !listed.has(path)) await listDir($, path).catch(() => {})
+  redraw($)
+  if (st.isRepo || !st.open.has(path) || listed.has(path)) return
+  await listDir($, path).catch((err) => { lastError = `list ${path} failed: ${why(err)}` })
   redraw($)
 }
 
@@ -91,17 +107,29 @@ function noDiffReason(changed: boolean, tracked: boolean): string {
 async function openFile($: Api, path: string): Promise<void> {
   const mark = markOf(st, path)
   const tracked = st.isRepo && st.git.get(path) !== '?'
+  ui.focus = path
+  ui.diff = { path, source: '', mark, note: 'loading diff…' }
+  redraw($)
   let d: DiffData | null = null
   let changed = false
   try {
-    if (tracked) {
+    // A secret's diff shows its content too: refuse before git.
+    if (isSecret(path)) d = { path, source: '', mark, note: 'secret file, not previewed' }
+    else if (tracked) {
       const r = await $.process.run(diffArgv(st.root, path), { timeoutMs: GIT_TIMEOUT_MS })
       changed = r.exitCode === 0 && r.stdout.trim() !== ''
       const h = changed ? diffHunks(r.stdout) : null // null: binary, mode-only, or one hunk over the limit
       if (h) d = { path, source: h.source, format: 'diff', mark, ...(h.dropped > 0 && { note: `${h.dropped} more hunk${h.dropped === 1 ? '' : 's'} not shown` }) }
     }
+    const abs = `${st.root}/${path}`
     if (!d) {
-      const text = await $.fs.read(`${st.root}/${path}`)
+      // fs.read follows symlinks (git diff does not): refuse a file that lands outside the root. A missing file rejects.
+      const root = await $.fs.stat(st.root, { resolve: true }).catch(() => undefined)
+      const refused = previewRefusal(path, root?.realPath, (await $.fs.stat(abs, { resolve: true })).realPath)
+      if (refused) d = { path, source: '', mark, note: refused }
+    }
+    if (!d) {
+      const text = await $.fs.read(abs)
       const c = clipSource(text)
       const notes = [noDiffReason(changed, tracked), c.clipped ? 'first 200 lines' : '', text ? '' : 'empty file']
       d = text.includes('\0') ? { path, source: '', mark, note: 'binary file' } : { path, source: c.source, mark, note: notes.filter(Boolean).join(' · ') }
@@ -109,6 +137,7 @@ async function openFile($: Api, path: string): Promise<void> {
   } catch {
     d = { path, source: '', mark, note: 'cannot read this file (missing, too large or not allowed)' }
   }
+  if (ui.diff?.path !== path) return // Back was pressed while it loaded
   ui.diff = d
   redraw($)
 }
@@ -130,7 +159,7 @@ export function register(on: On): void {
     ui.diff = null
     const placed = await $.ui.open({ id: PANE, title: 'Files', focus: true })
     stale = true
-    maybeRefresh($)
+    void maybeRefresh($)
     if (placed && placed.isPlaced === false) return { text: 'filetree: the Files pane is waiting for room; widen the terminal or close a pane.' }
     return {}
   }).catch(failOpen)
@@ -152,20 +181,27 @@ export function register(on: On): void {
     try {
       if (res && typeof res === 'object' && 'deny' in res) return res
       if (path) { markTool(st, e.tool, path, existed); redraw($) }
-      if (!READ_TOOLS.has(e.tool)) { stale = true; maybeRefresh($) }
+      if (!READ_TOOLS.has(e.tool)) { stale = true; void maybeRefresh($) }
     } catch { /* keep the tool result */ }
     return res
   }).catch(failOpen)
 
+  // A closed pane runs no git; the next render (on /files) refreshes again.
+  on('ui.close', async (_$, e, next) => {
+    if (e.id === PANE) opened = false
+    return next(e)
+  })
+
+  // Draw the current state at once; the first refresh redraws when it lands.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    if (!opened) { opened = true; await refresh($) }
+    if (!opened) { opened = true; void refresh($) }
     const E = $.ui.resolve(e) as never as Kit
     const width = e.props.bodyColumns || 80
     if (ui.diff) return DiffView(E, ui.diff, width, () => { ui.diff = null; redraw($) }) as never
     const { rows, more } = capRows(buildRows(st, ui))
     return TreePane(E, {
       branch: st.branch, isRepo: st.isRepo, project: st.root.split('/').pop() || 'project', counts: counts(st),
-      rows, more, filter: ui.filter, changedOnly: ui.changedOnly, width,
+      rows, more, filter: ui.filter, changedOnly: ui.changedOnly, width, error: lastError, loading: !loaded, focus: ui.focus,
     }, {
       press: (r) => void (r.kind === 'dir' ? openDir($, r.path) : openFile($, r.path)),
       find: (t) => { ui.filter = t; redraw($) },

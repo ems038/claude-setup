@@ -20,13 +20,14 @@ export function fit(s: string, width: number): string {
 
 export function gitCell(g?: GitCode): { text: string; color?: string; dimColor?: boolean } {
   if (!g) return { text: '   ' }
+  // Letters only (WCAG 1.4.1): the colour repeats the letter, `●` stays Claude's.
   if (g === '?') return { text: '  ?', dimColor: true }
-  if (g === 'D') return { text: '− D', color: DELETED }
-  return { text: `● ${g}`, color: DIRTY }
+  return { text: `  ${g}`, color: g === 'D' ? DELETED : DIRTY }
 }
 
 // One line: indent, arrow, name (in its mark colour), a dot for a folder's rollup; git column right-aligned.
-export function Row(E: Kit, r: RowData, width: number, git: boolean, onPress: () => void) {
+// `focus`: the row a diff was opened from, so the focus ring lands on it again after Back.
+export function Row(E: Kit, r: RowData, width: number, git: boolean, onPress: () => void, focus = false) {
   const room = git ? width - GIT_WIDTH - 1 : width
   const arrow = r.kind === 'dir' ? (r.open ? '▾ ' : '▸ ') : '  '
   const dot = r.kind === 'dir' && r.mark ? ' ●' : ''
@@ -36,7 +37,7 @@ export function Row(E: Kit, r: RowData, width: number, git: boolean, onPress: ()
   const cell = gitCell(r.git)
   // A Button holds only strings and Text: the git column is aligned by padding, not by a Box.
   const pad = ' '.repeat(Math.max(0, room - indent.length - arrow.length - [...name].length - dot.length) + 1)
-  return E.Button({ key: `row:${r.path}`, plain: true, label: '', onPress, children: [
+  return E.Button({ key: `row:${r.path}`, plain: true, label: '', onPress, ...(focus && { autoFocus: true }), children: [
     E.Text({ dimColor: true, children: indent + arrow }),
     E.Text({ ...(color && { color }), children: name }),
     ...(dot && r.mark ? [E.Text({ color: MARK_COLOR[r.mark], children: dot })] : []),

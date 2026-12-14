@@ -1,21 +1,39 @@
 import type { Counts, Row as RowData } from '../model.ts'
 import { Legend } from './Legend.ts'
-import { clean, fit, type Kit, MARK_COLOR, Row } from './Row.ts'
+import { clean, DELETED, DIRTY, fit, type Kit, MARK_COLOR, Row } from './Row.ts'
 
-export type TreeView = { branch: string; isRepo: boolean; project: string; counts: Counts; rows: RowData[]; more: number; filter: string; changedOnly: boolean; width: number }
+// error: the last failed call (`git status failed: …`); loading: before the first refresh; focus: the row to focus.
+export type TreeView = {
+  branch: string; isRepo: boolean; project: string; counts: Counts; rows: RowData[]; more: number; filter: string; changedOnly: boolean; width: number
+  error?: string; loading?: boolean; focus?: string
+}
 export type TreeActions = { press(row: RowData): void; find(text: string): void; toggleChanged(): void; collapse(): void }
 
 const ORDER = ['read', 'edited', 'created', 'committed'] as const
+const SEP = ' · '
+const BRANCH_MIN = 12
+type Part = { text: string; n: number; color?: string; dimColor?: boolean }
+const partsWidth = (parts: Part[]) => parts.reduce((n, p) => n + p.text.length, 0) + SEP.length * Math.max(0, parts.length - 1)
+
+// The counts that fit one line beside at least BRANCH_MIN columns of branch, as legendItems fits the legend:
+// `changed` goes first (n -1), then the smallest count, the rightmost of a tie.
+export function headerParts(v: TreeView): Part[] {
+  const parts: Part[] = ORDER.filter((m) => v.counts[m]).map((m) => ({ text: `${v.counts[m]} ${m}`, n: v.counts[m], color: MARK_COLOR[m] }))
+  if (v.isRepo && v.counts.changed) parts.push({ text: `${v.counts.changed} changed`, n: -1, color: DIRTY })
+  if (!parts.length) parts.push({ text: 'nothing touched yet', n: 0, dimColor: true })
+  while (parts.length && partsWidth(parts) + 1 + BRANCH_MIN > v.width) parts.splice(parts.reduce((min, p, i) => (p.n <= parts[min].n ? i : min), 0), 1)
+  return parts
+}
 
 function Header(E: Kit, v: TreeView) {
-  const parts: { text: string; color?: string; dimColor?: boolean }[] = ORDER.filter((m) => v.counts[m]).map((m) => ({ text: `${v.counts[m]} ${m}`, color: MARK_COLOR[m] }))
-  if (v.isRepo && v.counts.changed) parts.push({ text: `${v.counts.changed} changed`, dimColor: true })
-  if (!parts.length) parts.push({ text: 'nothing touched yet', dimColor: true })
-  const rightWidth = parts.reduce((n, p) => n + p.text.length, 0) + parts.length - 1
+  const parts = headerParts(v)
   const left = v.isRepo ? `⎇ ${v.branch || 'no branch'}` : `${v.project} · no git`
   return E.Box({ justifyContent: 'space-between', children: [
-    E.Text({ bold: true, children: fit(left, Math.max(1, v.width - rightWidth - 1)) }),
-    E.Box({ gap: 1, children: parts.map((p) => E.Text({ ...(p.color && { color: p.color }), ...(p.dimColor && { dimColor: true }), children: p.text })) }),
+    E.Text({ bold: true, children: fit(left, Math.max(1, v.width - partsWidth(parts) - 1)) }),
+    E.Box({ children: parts.flatMap((p, i) => [
+      ...(i ? [E.Text({ dimColor: true, children: SEP })] : []),
+      E.Text({ ...(p.color && { color: p.color }), ...(p.dimColor && { dimColor: true }), children: p.text }),
+    ]) }),
   ] })
 }
 
@@ -35,8 +53,10 @@ export function TreePane(E: Kit, v: TreeView, a: TreeActions) {
       E.Button({ key: 'changed', label: v.changedOnly ? 'All files' : 'Changed only', onPress: a.toggleChanged }),
       E.Button({ key: 'collapse', label: 'Collapse', onPress: a.collapse }),
     ] }),
-    ...v.rows.map((r) => Row(E, r, v.width, v.isRepo, () => a.press(r))),
-    ...(v.rows.length ? [] : [E.Text({ dimColor: true, children: emptyText(v) })]),
+    ...(v.error ? [E.Text({ color: DELETED, children: fit(`! ${v.error}`, v.width) })] : []),
+    ...(v.loading ? [E.Text({ dimColor: true, children: 'Loading…' })] : []),
+    ...v.rows.map((r) => Row(E, r, v.width, v.isRepo, () => a.press(r), r.path === v.focus)),
+    ...(v.rows.length || v.loading ? [] : [E.Text({ dimColor: true, children: emptyText(v) })]),
     ...(v.more ? [E.Text({ dimColor: true, children: `… ${v.more} more, type to filter` })] : []),
   ] })
 }

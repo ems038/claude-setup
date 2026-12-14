@@ -9,17 +9,17 @@
       "builtin": false,
       "install": "claude plugin install filetree@claude-setup",
       "purpose": "Compact project tree in a /files pane, coloured by what Claude read, edited, created or committed this session, plus git state; Enter on a file shows its diff",
-      "risks": "Runs read-only git commands (rev-parse, ls-files, status, log, diff) through process.run, at most every 3 s and only after the pane was opened; reads a file when you open it; writes nothing; no network"
+      "risks": "Runs read-only git commands (rev-parse, ls-files, status, log, diff) through process.run, hardened with --literal-pathspecs --no-optional-locks -c core.fsmonitor=false (diffs also --no-ext-diff --no-textconv), at most every 3 s and only while the pane is open; reads a file when you open it; writes nothing; no network. Limits: colours tuned for dark terminals"
     },
     {
       "name": "agent-governor",
       "source": "claude-setup marketplace: ./packs/agent-governance/plugins/agent-governor",
-      "ref": "this repo (version 0.1.1)",
+      "ref": "this repo (version 0.2.0)",
       "installed_by_default": true,
       "builtin": false,
       "install": "claude plugin install agent-governor@claude-setup (agent-governance bundle)",
-      "purpose": "Agent governance: spawn, commit and ralph guards, watchdog, manager incidents, agent-board and overview panes, task band",
-      "risks": "Denies tool calls (commit, publish, nested sessions, run-header edits) for subagents; an incident calls the opus model and asks you; appends to .superpowers/runs/incidents.jsonl"
+      "purpose": "Sessions pane (agent-board), overview pane, agent guards",
+      "risks": "Denies the Agent tool for roster roles (they run as their own sessions); polls agent-board --json every 3 s while a session pane is shown; runs commands through $.process.run"
     },
     {
       "name": "cache-tax",

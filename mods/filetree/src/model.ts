@@ -147,6 +147,17 @@ export function relPath(root: string, p: string): string | null {
   return abs.startsWith(`${r}/`) ? abs.slice(r.length + 1) : null
 }
 
+// `.env*`, `*.pem`, `*.key`, `id_*`, `*credentials*`, `*.p12`, by file name.
+export const isSecret = (path: string) => /^\.env|\.(pem|key|p12)$|^id_|credentials/i.test(base(path))
+
+// Why a file must not be previewed, or null. `realRoot`/`real`: where the root and the file land with every
+// symlink followed; unknown counts as outside. A link's target name is checked too (`notes` -> `.env`).
+export function previewRefusal(path: string, realRoot?: string, real?: string): string | null {
+  if (isSecret(path) || (real && isSecret(real))) return 'secret file, not previewed'
+  if (!realRoot || !real?.startsWith(`${realRoot.replace(/\/+$/, '')}/`)) return 'outside the project, not previewed'
+  return null
+}
+
 // The engine refuses control characters in a Code source: CRLF to LF, tabs to spaces, the rest to `?`.
 const cleanSource = (text: string) => text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '?')
 

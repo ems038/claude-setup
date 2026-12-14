@@ -19,8 +19,8 @@ In a session, `/plugin` lists active mods. Built-in mods are enabled with `/plug
 
 | Mod | Purpose | Source | Pin | Default | Risk notes |
 |---|---|---|---|---|---|
-| filetree | `/files` pane: project tree coloured by what Claude read, edited, created or committed; Enter shows the diff | `./mods/filetree` | this repo, 0.1.0 | no | read-only git commands, at most every 3 s once the pane is open; reads a file when you open it; writes nothing |
-| agent-governor | Agent guards, watchdog, manager incidents, agent-board and overview panes | `./packs/agent-governance/plugins/agent-governor` | this repo, 0.1.1 | yes (agent-governance bundle) | denies subagent commits and publishing; incidents call opus and ask you |
+| filetree | `/files` pane: project tree coloured by what Claude read, edited, created or committed; Enter shows the diff | `./mods/filetree` | this repo, 0.1.0 | no | read-only git commands, hardened (`--literal-pathspecs --no-optional-locks -c core.fsmonitor=false`; diffs `--no-ext-diff --no-textconv`), at most every 3 s while the pane is open; reads a file when you open it; writes nothing. Limits: colours tuned for dark terminals |
+| agent-governor | Sessions pane (agent-board), overview pane, agent guards | `./packs/agent-governance/plugins/agent-governor` | this repo, 0.2.0 | yes (agent-governance bundle) | denies the Agent tool for roster roles (they run as sessions); polls `agent-board --json` every 3 s while a session pane is shown; runs commands through `$.process.run` |
 | cache-tax | Cold-send guard for the prompt cache | `karanb192/claude-code-mods` marketplace | not pinned | no | third-party, unpinned; `/keepwarm 90m` before a break only, never `/keepwarm always` |
 | cc-plugin-you-should-know | Heads-up side agent | built into Claude Code | ships with Claude Code | no | costs tokens; check `/usage` after a week |
 | cc-plugin-easel | Registers its own tools (`$.tool.register`) | built into Claude Code | ships with Claude Code | no | adds tools to every session |

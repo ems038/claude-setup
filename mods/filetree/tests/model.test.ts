@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { buildRows, capRows, clipSource, counts, diffHunks, emptyState, markOf, markTool, relPath, setFiles, toggle } from '../src/model.ts'
+import { buildRows, capRows, clipSource, counts, diffHunks, emptyState, markOf, markTool, previewRefusal, relPath, setFiles, toggle } from '../src/model.ts'
 
 const FILES = ['README.md', 'src/a.ts', 'src/ui/b.ts', 'docs/x.md', 'src/ui/c.ts']
 const fresh = () => { const st = emptyState(); setFiles(st, FILES); return st }
@@ -22,6 +22,14 @@ describe('tree', () => {
     toggle(st, 'src')
     const a = buildRows(st, {}).find((r) => r.path === 'src/a.ts')
     expect(a).toEqual({ path: 'src/a.ts', name: 'a.ts', depth: 1, kind: 'file', git: 'M' })
+  })
+
+  test('a new file in a new folder shows ? once the folder opens', () => {
+    const st = fresh()
+    st.git.set('newdir/new.ts', '?')
+    setFiles(st, [...FILES, 'newdir/new.ts'])
+    toggle(st, 'newdir')
+    expect(buildRows(st, {}).find((r) => r.path === 'newdir/new.ts')?.git).toBe('?')
   })
 
   test('names sort case-insensitively and numerically', () => {
@@ -147,6 +155,20 @@ describe('paths', () => {
     expect(relPath('/r', '/r/../etc/passwd')).toBeNull()
     expect(relPath('/r', '/r')).toBeNull()
     expect(relPath('', '/r/a.ts')).toBeNull()
+  })
+
+  test('preview refusal: secret-looking names, and a real path outside the real root (symlinks)', () => {
+    for (const p of ['.env', 'cfg/.env.local', 'tls/server.pem', 'a.KEY', 'id_rsa', 'home/id_ed25519.pub', 'aws-credentials.json', 'cert.p12']) {
+      expect(previewRefusal(p, '/r', `/r/${p}`)).toBe('secret file, not previewed')
+    }
+    expect(previewRefusal('link.txt', '/r', '/r/.env')).toBe('secret file, not previewed')
+    expect(previewRefusal('src/a.ts', '/r', '/r/src/a.ts')).toBeNull()
+    expect(previewRefusal('src/a.ts', '/r/', '/r/src/a.ts')).toBeNull()
+    expect(previewRefusal('link.ts', '/r', '/etc/passwd')).toBe('outside the project, not previewed')
+    expect(previewRefusal('link.ts', '/r', '/rx/a.ts')).toBe('outside the project, not previewed')
+    expect(previewRefusal('gone.ts', '/r', undefined)).toBe('outside the project, not previewed')
+    expect(previewRefusal('a.ts', undefined, '/r/a.ts')).toBe('outside the project, not previewed')
+    expect(previewRefusal('keys.md', '/r', '/r/keys.md')).toBeNull()
   })
 
   test('clipSource keeps the first 200 lines and stays under the element limit', () => {

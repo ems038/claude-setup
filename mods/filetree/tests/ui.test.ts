@@ -3,7 +3,7 @@ import type { Row as RowData } from '../src/model.ts'
 import { DiffView } from '../src/ui/DiffView.ts'
 import { Legend, legendItems } from '../src/ui/Legend.ts'
 import { fit, type Kit, Row } from '../src/ui/Row.ts'
-import { TreePane, type TreeView } from '../src/ui/TreePane.ts'
+import { headerParts, TreePane, type TreeView } from '../src/ui/TreePane.ts'
 
 type Node = { type: string; props: Record<string, unknown> }
 const E = new Proxy({}, { get: (_t, type: string) => (props: Record<string, unknown>) => ({ type, props }) }) as Kit
@@ -25,7 +25,7 @@ describe('row', () => {
   test('file row: indent, name in mark colour, git letter right', () => {
     const r = sides(Row(E, file({ mark: 'edited', git: 'M' }), 40, true, noop) as Node)
     expect(r.left).toBe('    model.ts')
-    expect(r.right).toBe('● M')
+    expect(r.right).toBe('  M')
     expect(r.texts.find((t) => t.props.children === 'model.ts')?.props.color).toBe('#ffab70')
     expect(r.rightNode?.props.color).toBe('#e3b341')
   })
@@ -43,7 +43,7 @@ describe('row', () => {
     expect(u.right).toBe('  ?')
     expect(u.rightNode?.props.dimColor).toBe(true)
     const d = sides(Row(E, file({ git: 'D' }), 40, true, noop) as Node)
-    expect(d.right).toBe('− D')
+    expect(d.right).toBe('  D')
     expect(d.rightNode?.props.color).toBe('#f97583')
   })
 
@@ -59,7 +59,7 @@ describe('row', () => {
       const long = file({ name: 'a-very-long-file-name-that-will-never-fit-in-a-narrow-pane.ts', depth: 3, git: 'M' })
       const r = sides(Row(E, long, width, true, noop) as Node, width)
       expect([...r.line].length).toBe(width)
-      expect(r.right).toBe('● M')
+      expect(r.right).toBe('  M')
       if (width < 70) expect(r.left.endsWith('…')).toBe(true)
     }
     const deep = sides(Row(E, file({ depth: 40 }), 20, true, noop) as Node, 20)
@@ -108,10 +108,9 @@ describe('row', () => {
 })
 
 describe('legend', () => {
-  test('one line with every mark and git marker at 80 columns', () => {
+  test('one line with every mark and git marker at 80 columns; git markers are letters, ● is Claude\'s only (WCAG 1.4.1)', () => {
     const l = Legend(E, 80, true) as Node
-    const s = text(l)
-    for (const w of ['read', 'edited', 'created', 'committed', 'changed', 'untracked', 'deleted']) expect(s).toContain(w)
+    expect(text(l)).toBe('● read ● edited ● created ● committed  M changed  ? untracked')
     expect(all(l, 'Box').length).toBe(1)
     expect(legendItems(80, true).reduce((n, i) => n + i.width, 0)).toBeLessThanOrEqual(80)
   })
@@ -135,8 +134,43 @@ describe('tree pane', () => {
     const p = TreePane(E, view(), actions) as Node
     const header = kids(p)[0]
     expect(text(kids(header)[0])).toBe('⎇ main')
-    expect(all(kids(header)[1], 'Text').map((t) => t.props.children)).toEqual(['1 read', '2 created', '3 changed'])
+    expect(text(kids(header)[1])).toBe('1 read · 2 created · 3 changed')
     expect(all(header, 'Text').find((t) => t.props.children === '2 created')?.props.color).toBe('#85e89d')
+    expect(all(header, 'Text').find((t) => t.props.children === '3 changed')?.props.color).toBe('#e3b341')
+  })
+
+  test('all counts at 40 columns stay on one line: changed goes first, then the smallest counts; the branch keeps 12', () => {
+    const v = view({ width: 40, branch: 'feat/a-long-branch', counts: { read: 12, edited: 3, created: 2, committed: 1, changed: 5 } })
+    const header = kids(TreePane(E, v, actions) as Node)[0]
+    expect([...text(header)].length).toBeLessThanOrEqual(40)
+    expect(text(kids(header)[1])).toBe('12 read · 3 edited')
+    expect([...text(kids(header)[0])].length).toBeGreaterThanOrEqual(12)
+    expect(headerParts(view({ width: 80, counts: { read: 1, edited: 1, created: 1, committed: 1, changed: 9 } })).map((p) => p.text))
+      .toEqual(['1 read', '1 edited', '1 created', '1 committed', '9 changed'])
+    expect(headerParts(view({ width: 60, counts: { read: 1, edited: 1, created: 1, committed: 1, changed: 9 } })).map((p) => p.text))
+      .toEqual(['1 read', '1 edited', '1 created', '1 committed'])
+  })
+
+  test('a failed call shows one line above the rows; Loading… until the first refresh', () => {
+    const p = TreePane(E, view({ error: 'git status failed: fatal: bad object HEAD' }), actions) as Node
+    const lines = kids(p).map(text)
+    const i = lines.indexOf('! git status failed: fatal: bad object HEAD')
+    expect(i).toBeGreaterThan(0)
+    expect(i).toBeLessThan(lines.findIndex((l) => l.startsWith('  a.ts')))
+    const narrow = kids(TreePane(E, view({ width: 20, error: 'git status failed: fatal: a very long reason' }), actions) as Node).map(text)
+    expect(narrow.find((l) => l.startsWith('! '))?.length).toBe(20)
+    const loading = TreePane(E, view({ rows: [], loading: true }), actions) as Node
+    const note = all(loading, 'Text').find((t) => t.props.children === 'Loading…')
+    expect(note?.props.dimColor).toBe(true)
+    expect(text(loading)).not.toContain('No files')
+    expect(text(TreePane(E, view(), actions) as Node)).not.toContain('Loading…')
+  })
+
+  test('the row a diff was opened from takes the focus on return', () => {
+    const rows = [file({ path: 'a.ts', name: 'a.ts' }), file({ path: 'b.ts', name: 'b.ts' })]
+    const buttons = all(TreePane(E, view({ rows, focus: 'b.ts' }), actions) as Node, 'Button')
+    expect(buttons.filter((b) => b.props.autoFocus).map((b) => b.props.key)).toEqual(['row:b.ts'])
+    expect(all(TreePane(E, view({ rows }), actions) as Node, 'Button').some((b) => b.props.autoFocus)).toBe(false)
   })
 
   test('no repo header and nothing-touched note', () => {
@@ -211,6 +245,8 @@ describe('diff view', () => {
     expect(code.props).toEqual({ source: '@@ -1 +1 @@\n-a\n+b', format: 'diff', path: 'src/a b.ts' })
     const buttons = all(d, 'Button')
     expect(buttons.map((b) => b.props.key)).toEqual(['back', 'back-end'])
+    expect(buttons.map((b) => b.props.label)).toEqual(['‹ Back to files', '‹ Back to files'])
+    expect(buttons.map((b) => b.props.hotkey)).toEqual(['b', 'b']) // a hotkey is one digit or lowercase letter
     for (const b of buttons) (b.props.onPress as () => void)()
     expect(back).toBe(2)
   })

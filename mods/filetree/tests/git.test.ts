@@ -1,13 +1,20 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { diffArgv, logArgv, lsFilesArgv, parseLog, parseLsFiles, parseStatus, rootArgv, statusArgv } from '../src/git.ts'
+import { diffArgv, failure, logArgv, lsFilesArgv, parseLog, parseLsFiles, parseStatus, rootArgv, statusArgv } from '../src/git.ts'
 
 describe('argv', () => {
-  test('every command is an argv array with -C root; paths only after -- (review focus 3)', () => {
-    expect(rootArgv('/w d')).toEqual(['git', '-C', '/w d', 'rev-parse', '--show-toplevel'])
-    expect(lsFilesArgv('/r')).toEqual(['git', '-C', '/r', 'ls-files', '-z', '-co', '--exclude-standard'])
-    expect(statusArgv('/r')).toEqual(['git', '-C', '/r', 'status', '--porcelain=v2', '-z', '--branch'])
-    expect(logArgv('/r', '2026-12-14T10:00:00.000Z')).toEqual(['git', '-C', '/r', 'log', '-z', '--name-only', '--format=', '--since=2026-12-14T10:00:00.000Z'])
-    expect(diffArgv('/r', '-lead file.ts')).toEqual(['git', '-C', '/r', 'diff', 'HEAD', '--', '-lead file.ts'])
+  // Every call: literal pathspecs, no optional locks, no fsmonitor hook; diffs run no external diff or textconv driver.
+  const G = ['git', '--literal-pathspecs', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C']
+  test('every command is a hardened argv array with -C root; paths only after -- (review focus 3)', () => {
+    expect(rootArgv('/w d')).toEqual([...G, '/w d', 'rev-parse', '--show-toplevel'])
+    expect(lsFilesArgv('/r')).toEqual([...G, '/r', 'ls-files', '-z', '-co', '--exclude-standard'])
+    expect(statusArgv('/r')).toEqual([...G, '/r', 'status', '--porcelain=v2', '-z', '--branch', '--untracked-files=all'])
+    expect(logArgv('/r', '2026-12-14T10:00:00.000Z')).toEqual([...G, '/r', 'log', '-z', '--name-only', '--format=', '--since=2026-12-14T10:00:00.000Z'])
+    expect(diffArgv('/r', '-lead file.ts')).toEqual([...G, '/r', 'diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', '-lead file.ts'])
+  })
+
+  test('a failed call names its git command and the first stderr line', () => {
+    expect(failure(statusArgv('/r'), 'fatal: not a git repository\nhint: x')).toBe('git status failed: fatal: not a git repository')
+    expect(failure(lsFilesArgv('/r'), '')).toBe('git ls-files failed: exit status')
   })
 })
 
@@ -39,6 +46,10 @@ describe('parsers', () => {
     expect(Object.fromEntries(s.files)).toEqual({
       'src/a b.ts': 'M', 'staged.ts': 'A', 'del.ts': 'D', 'both.ts': 'D', 'new name.ts': 'R', 'conflict.ts': 'U', 'ünï dir/-x.txt': '?',
     })
+  })
+
+  test('status --untracked-files=all: a new file in a new folder is listed itself, not its folder', () => {
+    expect(Object.fromEntries(parseStatus('# branch.head main\0? newdir/new.ts\0').files)).toEqual({ 'newdir/new.ts': '?' })
   })
 
   test('status: detached head and empty output', () => {
