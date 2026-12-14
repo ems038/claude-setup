@@ -202,6 +202,22 @@ approved_by_matej: true
 - [ ] **Step 1: Failing tests:** exact tmux argv sequence for a fresh session; reuse when `has-session` succeeds; refuses when `$TMUX` points at a different session (prints the attach command).
 - [ ] **Step 2–4:** FAIL → implement → PASS. **Step 5:** Commit `feat(governance): agent-tmux layout`.
 
+## Run 3 goal (set 2026-12-14, acceptance as commands)
+
+Phases 4, 5, 7 + filetree mod (`docs/superpowers/plans/2026-12-14-filetree-mod.md`). Done when, on
+`feat/run3-governor-filetree` (claude-setup) and `feat/agent-sessions-module` (aios, from `feat/shell-foundation`):
+- `cd packs/agent-governance && bun test ./tests` → 0 fail
+- `cd packs/agent-governance/plugins/agent-governor && claude plugin test .` → 0 fail (governor 0.2.0: Agents pane from `agent-board --json`; roster roles via the Agent tool denied with the `agent-spawn` hint; no Files pane)
+- `cd mods/filetree && claude plugin test .` → 0 fail; `claude plugin validate mods/filetree` passes
+- `ls packs/agent-governance/workflows/phase-run.js` fails (retired); `grep -rn maxTurns packs/agent-governance` → nothing; `skills/phase-run/SKILL.md` present
+- aios: `make test` → 0 fail; `make codegen-check` ok; `cd apps/shell && bun run check` ok
+- gate per repo: simplifier, code-reviewer, security-reviewer (governor hooks; aios ingest auth), design-reviewer (filetree, aios panel); ≤ 3 fix rounds
+- commits on the feature branches + vault logs; merge/push only after Matej's OK
+
+Execution notes (rulings): agents cannot run `claude …` (permissions deny) nor Docker (`~/.docker` denyRead) — they run
+`bun test` (governor/filetree via the bun shim) and DB-free pytest; the manager runs `claude plugin test` and `make test`.
+Task 16 (meter forward + smoke) is done by the manager (crosses both repos, needs the running stack).
+
 ## Phase 4 — Governor pane from sessions
 
 ```yaml
@@ -217,14 +233,15 @@ fix_rounds_max: 3
 gate: [verify, simplifier, code-reviewer]
 allowed_paths: {"10": ["packs/agent-governance/plugins/agent-governor/"]}
 verify_cmd: "cd packs/agent-governance/plugins/agent-governor && claude plugin test ."
-approved_by_matej: false
+agent_test_cmd: "cd packs/agent-governance/plugins/agent-governor && bun test"  # agents may not run `claude`; host tests run by the manager
+approved_by_matej: true  # Matej 2026-12-14: "rozjeď ty zbylé fáze, setni goal a dobuilduj"
 ```
 
 ### Task 10: Governor reads sessions; roster subagents denied
 
 **Files:**
 - Create: `plugins/agent-governor/src/sessions.ts`
-- Modify: `src/models/agents.ts`, `src/ui/organisms/AgentsPane.ts`, `src/ui/organisms/OverviewPane.ts`, `hooks/register.ts` (`agent.spawn`: deny roster roles with "run `agent-spawn <role> <task>` instead"), bump `.claude-plugin/plugin.json` to 0.2.0
+- Modify: `src/models/agents.ts`, `src/ui/organisms/AgentsPane.ts`, `src/ui/organisms/OverviewPane.ts`, `hooks/register.ts`; remove the Files pane, the `/files` command, the files section of the Overview pane and `src/models/files.ts` (replaced by `mods/filetree`, plan `2026-12-14-filetree-mod.md`) (`agent.spawn`: deny roster roles with "run `agent-spawn <role> <task>` instead"), bump `.claude-plugin/plugin.json` to 0.2.0
 - Test: `plugins/agent-governor/tests/sessions.test.ts`
 
 **Interfaces:**
@@ -249,7 +266,7 @@ fix_rounds_max: 3
 gate: [verify, simplifier, code-reviewer]
 allowed_paths: {"11": ["packs/agent-governance/skills/phase-run/", "packs/agent-governance/workflows/", "packs/agent-governance/plugins/agent-governor/src/", "packs/agent-governance/tests/"]}
 verify_cmd: "cd packs/agent-governance && bun test ./tests && cd plugins/agent-governor && claude plugin test ."
-approved_by_matej: false
+approved_by_matej: true  # Matej 2026-12-14: "rozjeď ty zbylé fáze, setni goal a dobuilduj"
 ```
 
 ### Task 11: `phase-run` skill; subagent engine retired
@@ -324,7 +341,7 @@ fix_rounds_max: 3
 gate: [verify, simplifier, code-reviewer, security-reviewer, design-reviewer]
 allowed_paths: {"14": ["/Users/matej/projects/aios/apps/core/src/aios_core/api_agent_sessions.py", "/Users/matej/projects/aios/apps/core/src/aios_core/api.py", "/Users/matej/projects/aios/apps/core/tests/test_api_agent_sessions.py", "/Users/matej/projects/aios/packages/shared-ts/"], "15": ["/Users/matej/projects/aios/apps/shell/src/"], "16": ["/Users/matej/projects/aios/docs/", "/Users/matej/projects/claude-setup/packs/agent-governance/install.sh"]}
 verify_cmd: "cd /Users/matej/projects/aios && make test && make codegen-check && cd apps/shell && bun run check"
-approved_by_matej: false
+approved_by_matej: true  # Matej 2026-12-14: "rozjeď ty zbylé fáze, setni goal a dobuilduj"
 ```
 
 ### Task 14: Core — ingest + read API
