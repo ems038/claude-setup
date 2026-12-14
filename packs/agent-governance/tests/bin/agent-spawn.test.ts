@@ -170,3 +170,10 @@ test('allowed paths may not cover .claude/ (live-reloaded settings, hooks run un
     expect({ p, code: res.code }).toEqual({ p, code: 1 })
   }
 })
+
+test('an allowed path with whitespace is refused: zsh passes an unsplit $VAR as one argument', async () => {
+  const { root, brief, deps } = setup()
+  const res = await spawnAgent(['implementer', 'ws', '--brief', brief, '--paths', 'src/a/ tests/a/', '--points', '1'], root, deps)
+  expect(res.code).toBe(1)
+  expect(res.out).toContain('whitespace')
+})

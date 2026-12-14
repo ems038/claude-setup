@@ -133,6 +133,8 @@ export async function spawnAgent(argv: string[], root: string, deps: Deps): Prom
 
 async function spawnLocked(a: NonNullable<ReturnType<typeof parse>>, root: string, deps: Deps, sleep: (ms: number) => Promise<void>) {
   const name = sessionName(a.role, a.task)
+  const spaced = a.paths.find((p) => /\s/.test(p))
+  if (spaced) return { code: 1, out: `refused: allowed path "${spaced.slice(0, 80)}" contains whitespace — pass each path as its own argument (zsh does not split $VAR)` }
   const covers = a.paths.find((p) => pathsOverlap([p], ['.claude/']))
   if (covers) return { code: 1, out: `refused: allowed path ${covers} covers .claude/ (settings there reload live and their hooks run unsandboxed)` }
   const state = readState(root)
