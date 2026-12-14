@@ -45,7 +45,9 @@ function writable(path: string, cwd: string, rec: SessionRecord, root: string): 
   const wt = realish(rec.worktree)
   if (!under(real, wt)) return !under(real, realish(root)) && scratchDirs().some((d) => under(real, d))
   const rel = relative(wt, real)
-  if (OWN_FILES.has(rel)) return true
+  // .claude/ holds settings Claude Code reloads live (hooks then run unsandboxed): only the agent's
+  // own report/question files, whatever the allowed paths say
+  if (rel === '.claude' || rel.startsWith('.claude/')) return OWN_FILES.has(rel)
   return rec.allowedPaths.some((p) => {
     const prefix = pathPrefix(p)
     return prefix !== '' && under(rel, prefix.replace(/\/$/, ''))

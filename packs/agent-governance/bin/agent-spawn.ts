@@ -131,6 +131,8 @@ export async function spawnAgent(argv: string[], root: string, deps: Deps): Prom
 
 async function spawnLocked(a: NonNullable<ReturnType<typeof parse>>, root: string, deps: Deps, sleep: (ms: number) => Promise<void>) {
   const name = sessionName(a.role, a.task)
+  const covers = a.paths.find((p) => pathsOverlap([p], ['.claude/']))
+  if (covers) return { code: 1, out: `refused: allowed path ${covers} covers .claude/ (settings there reload live and their hooks run unsandboxed)` }
   const state = readState(root)
   const rows = await listed(deps, root)
   if (rows) { // sessions that no longer exist free their slot

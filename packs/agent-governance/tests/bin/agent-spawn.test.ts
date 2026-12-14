@@ -160,3 +160,11 @@ test('roles that research the web keep WebFetch', async () => {
   const bg = calls.find((c) => c[0] === '--bg')!
   expect(JSON.parse(bg[bg.indexOf('--settings') + 1]).permissions.deny).not.toContain('WebFetch')
 })
+
+test('allowed paths may not cover .claude/ (live-reloaded settings, hooks run unsandboxed)', async () => {
+  const { root, brief, deps } = setup()
+  for (const p of ['.claude/', '.claude/settings.json', './.claude', '.']) {
+    const res = await spawnAgent(['implementer', `T-${p.length}`, '--brief', brief, '--paths', p], root, deps)
+    expect({ p, code: res.code }).toEqual({ p, code: 1 })
+  }
+})

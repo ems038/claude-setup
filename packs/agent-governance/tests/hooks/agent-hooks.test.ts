@@ -142,3 +142,12 @@ test('git escapes are blocked: global options, aliases, ref rewrites and other r
   }
   expect(bash(wt, 'git -C src/a status').code).toBe(0)
 })
+
+test('.claude/ is never writable for an agent, whatever its allowed paths say (settings reload live)', () => {
+  const { wt } = setup(['.claude/', 'src/a/'])
+  for (const f of ['.claude/settings.local.json', '.claude/settings.json', '.claude/skills/x/SKILL.md', '.claude/agents/x.md']) {
+    expect({ f, code: edit(wt, join(wt, f)).code }).toEqual({ f, code: 2 })
+  }
+  expect(bash(wt, 'echo {} > .claude/settings.local.json').code).toBe(2)
+  expect(edit(wt, join(wt, '.claude/agent-report.json')).code).toBe(0)
+})

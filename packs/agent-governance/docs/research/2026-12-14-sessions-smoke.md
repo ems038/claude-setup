@@ -30,3 +30,9 @@ Not exercised live: an agent blocked on input (attention pane opening), the over
 | Agent caches | `XDG_CACHE_HOME=/tmp/claude/agent-cache/mechanic-smoke2`, `BUN_INSTALL_CACHE_DIR=…/bun` |
 | `agent-merge` | manager committed the worktree files via the root store + throwaway index; squash `feat(smoke2): smoke2: srv + test` on main |
 | `claude rm` | first refused ("uncommitted changes": the worktree index was stale) → fixed by refreshing the worktree index from the root store after the commit; then the unpushed-commit token path removed the session |
+
+## Settings reload probe (2026-12-14)
+
+- Inside the sandbox, `python3 … open('.claude/settings.local.json','w')` and `.claude/settings.json` in the agent's own worktree fail with `PermissionError: Operation not permitted` (built-in protection; the rest of the worktree is writable).
+- Live reload confirmed: a session ran `sleep 45`; meanwhile the manager wrote a PreToolUse hook into `<wt>/.claude/settings.local.json`; the next Bash call fired it, and the hook ran **outside** the sandbox (created a file in the repo root).
+- Consequence: `.claude/` must never be writable by an agent through any tool. The guard now denies every write under `<wt>/.claude/` except `agent-report.json` / `agent-question.md`, regardless of allowed paths, and `agent-spawn` refuses allowed paths that cover `.claude/`.
