@@ -4,7 +4,7 @@ import {
   isCommitCommand, isEscapeCommand, isGuardedMcpTool, isRalphSkill, isRalphStart, ralphArgsProblem, toRepoPath, touchesRuns,
 } from '../src/guards.ts'
 import { Ledger } from '../src/ledger.ts'
-import { agentsModel } from '../src/models/agents.ts'
+import { type AgentsModel, agentsModel } from '../src/models/agents.ts'
 import { emptyTasks, taskReducer } from '../src/models/tasks.ts'
 import { agentIdentity } from '../src/names.ts'
 import { PHASE_FILE, parsePhase } from '../src/phase.ts'
@@ -67,7 +67,7 @@ async function refreshSessions($: Api): Promise<void> {
   redraw($)
 }
 
-const sessionsModel = async ($: Api) => {
+async function sessionsModel($: Api): Promise<AgentsModel> {
   if (!sessions) await refreshSessions($)
   const usage = await $.session.usage()
   return agentsModel({ agents: ledger.list(), sessions: sessions ?? [], header: state.header, taskTokens: (t) => ledger.taskTokens(t), now: Date.now(), window: usage.context.window || 200_000 })

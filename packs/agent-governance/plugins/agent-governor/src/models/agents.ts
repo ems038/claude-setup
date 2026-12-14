@@ -19,13 +19,28 @@ export const WEIGHT: Record<string, [string, string]> = {
 }
 const spec = (role: string) => (Object.hasOwn(ROSTER, role) ? ROSTER[role] : ROSTER.implementer)
 const tenth = (n: number) => Math.round(n * 10) / 10
+// agent-enforce pauses a session past 1.6× its story points (SLACK in bin/lib/meter.ts; the plugin cannot import it).
+const PAUSE_RATIO = 1.6
+
+function sessionLevel(r: BoardRow): SessionCard['level'] {
+  const ratio = r.spSpent !== null && r.spTotal ? r.spSpent / r.spTotal : 0
+  if (ratio >= PAUSE_RATIO || r.status === 'paused') return 'alert'
+  if (ratio >= 1) return 'warn'
+  return 'ok'
+}
 
 function sessionCard(r: BoardRow): SessionCard {
-  const ratio = r.spSpent !== null && r.spTotal ? r.spSpent / r.spTotal : 0
   return {
     name: r.name, state: r.waitingFor ? `wait: ${r.waitingFor}` : r.state, round: `${r.round}/${MAX_ROUNDS}`,
-    points: `SP ${r.spSpent ?? '?'}/${r.spTotal}`, level: ratio >= 1.6 || r.status === 'paused' ? 'alert' : ratio >= 1 ? 'warn' : 'ok', status: r.status,
+    points: `SP ${r.spSpent ?? '?'}/${r.spTotal}`, level: sessionLevel(r), status: r.status,
   }
+}
+
+// Spent/total story points over all sessions; `?` while any session has no meter reading yet.
+function sessionPoints(sessions: BoardRow[]): string {
+  const spent = sessions.some((r) => r.spSpent === null) ? '?' : tenth(sessions.reduce((n, r) => n + (r.spSpent ?? 0), 0))
+  const total = sessions.reduce((n, r) => n + r.spTotal, 0)
+  return `${spent}/${total}`
 }
 
 export function agentsModel(input: { agents: AgentStats[]; sessions: BoardRow[]; header: PhaseHeader | null; taskTokens: (task: string) => number; now: number; window: number }): AgentsModel {
@@ -66,12 +81,10 @@ export function agentsModel(input: { agents: AgentStats[]; sessions: BoardRow[];
   const total = h ? h.tasks.reduce((n, t) => n + taskPoints(h, `T${t}`), 0) : 0
   const spentAll = h ? h.tasks.reduce((n, t) => n + taskTokens(`T${t}`), 0) : 0
   const start = agents.length ? Math.min(...agents.map((s) => s.startedAt)) : now
-  const sessionPoints = sessions.length
-    ? `${sessions.some((r) => r.spSpent === null) ? '?' : tenth(sessions.reduce((n, r) => n + (r.spSpent ?? 0), 0))}/${sessions.reduce((n, r) => n + r.spTotal, 0)}`
-    : null
+  const runPoints = sessions.length ? sessionPoints(sessions) : null
   return {
     title: h?.name ?? 'Agents',
-    cards: { cost: fmtCost(agents.reduce((n, s) => n + s.cost, 0)), tokens: fmtTokens(agents.reduce((n, s) => n + s.tokens, 0)), time: fmtElapsed(now - start), points: sessionPoints ?? (total ? `${pointsOf(spentAll)}/${total}` : '—') },
+    cards: { cost: fmtCost(agents.reduce((n, s) => n + s.cost, 0)), tokens: fmtTokens(agents.reduce((n, s) => n + s.tokens, 0)), time: fmtElapsed(now - start), points: runPoints ?? (total ? `${pointsOf(spentAll)}/${total}` : '—') },
     sessions: sessions.map(sessionCard), error: input.sessions.find((r) => r.error)?.error ?? null,
     running: cards.filter((c) => c.status === 'running' || c.status === 'paused'),
     finished: cards.filter((c) => c.status === 'done' || c.status === 'stopped'),

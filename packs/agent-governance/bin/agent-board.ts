@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { METER_DIR, readMeter } from './lib/meter.ts'
 import { projectRoot } from './lib/cli.ts'
-import { ACTIVE, MAX_PANES, MAX_ROUNDS, readState, shortId, TOKENS_PER_POINT, type SessionRecord } from './lib/state.ts'
+import { ACTIVE, MAX_PANES, MAX_ROUNDS, readState, SESSIONS_FILE, shortId, TOKENS_PER_POINT, type SessionRecord } from './lib/state.ts'
 
 export type BoardRow = {
   name: string; role: string; task: string; sessionId: string; state: string; waitingFor: string | null; round: number
@@ -42,8 +42,10 @@ export function boardRows(root: string, agents: AgentRow[], meterDir: string): B
 /** What agent-meter forwards to aios: board rows of the runs the listed sessions were launched from
  * (their cwd is the project root). Merged rows and every other Claude session on the machine stay local. */
 export function forwardPayload(agents: (AgentRow & { cwd?: string })[], meterDir: string): { agents: BoardRow[]; meters: Record<string, never> } {
-  const roots = [...new Set(agents.map((a) => a.cwd).filter((c): c is string => !!c && existsSync(join(c, '.superpowers/runs/sessions.json'))))]
-  return { agents: roots.flatMap((root) => boardRows(root, agents, meterDir)).filter((r) => r.status !== 'merged'), meters: {} }
+  const cwds = new Set(agents.map((a) => a.cwd).filter((c): c is string => !!c))
+  const roots = [...cwds].filter((c) => existsSync(join(c, SESSIONS_FILE)))
+  const rows = roots.flatMap((root) => boardRows(root, agents, meterDir))
+  return { agents: rows.filter((r) => r.status !== 'merged'), meters: {} }
 }
 
 // agent-controlled text: strip C0/C1 controls so a report cannot drive the terminal (OSC 52 etc.)

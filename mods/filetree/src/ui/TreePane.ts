@@ -19,8 +19,13 @@ function Header(E: Kit, v: TreeView) {
   ] })
 }
 
+function emptyText(v: TreeView): string {
+  if (v.filter) return `No file matches “${clean(v.filter)}”`
+  if (v.changedOnly) return 'Nothing changed yet'
+  return 'No files'
+}
+
 export function TreePane(E: Kit, v: TreeView, a: TreeActions) {
-  const empty = v.filter ? `No file matches “${clean(v.filter)}”` : v.changedOnly ? 'Nothing changed yet' : 'No files'
   return E.Box({ flexDirection: 'column', children: [
     Header(E, v),
     Legend(E, v.width, v.isRepo),
@@ -31,7 +36,7 @@ export function TreePane(E: Kit, v: TreeView, a: TreeActions) {
       E.Button({ key: 'collapse', label: 'Collapse', onPress: a.collapse }),
     ] }),
     ...v.rows.map((r) => Row(E, r, v.width, v.isRepo, () => a.press(r))),
-    ...(v.rows.length ? [] : [E.Text({ dimColor: true, children: empty })]),
+    ...(v.rows.length ? [] : [E.Text({ dimColor: true, children: emptyText(v) })]),
     ...(v.more ? [E.Text({ dimColor: true, children: `… ${v.more} more, type to filter` })] : []),
   ] })
 }

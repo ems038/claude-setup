@@ -81,6 +81,13 @@ async function openDir($: Api, path: string): Promise<void> {
   redraw($)
 }
 
+// Why a file shows its text instead of a diff.
+function noDiffReason(changed: boolean, tracked: boolean): string {
+  if (changed) return 'diff too large to show'
+  if (tracked) return 'no changes against HEAD'
+  return st.isRepo ? 'untracked' : ''
+}
+
 async function openFile($: Api, path: string): Promise<void> {
   const mark = markOf(st, path)
   const tracked = st.isRepo && st.git.get(path) !== '?'
@@ -96,8 +103,7 @@ async function openFile($: Api, path: string): Promise<void> {
     if (!d) {
       const text = await $.fs.read(`${st.root}/${path}`)
       const c = clipSource(text)
-      const why = changed ? 'diff too large to show' : tracked ? 'no changes against HEAD' : st.isRepo ? 'untracked' : ''
-      const notes = [why, c.clipped ? 'first 200 lines' : '', text ? '' : 'empty file']
+      const notes = [noDiffReason(changed, tracked), c.clipped ? 'first 200 lines' : '', text ? '' : 'empty file']
       d = text.includes('\0') ? { path, source: '', mark, note: 'binary file' } : { path, source: c.source, mark, note: notes.filter(Boolean).join(' · ') }
     }
   } catch {

@@ -47,8 +47,15 @@ export function addListing(st: State, dir: string, entries: { name: string; kind
   rebuild(st)
 }
 
+function markFor(tool: string, existedBefore: boolean): Mark | null {
+  if (READS.has(tool)) return 'read'
+  if (EDITS.has(tool)) return 'edited'
+  if (tool === 'Write') return existedBefore ? 'edited' : 'created'
+  return null
+}
+
 export function markTool(st: State, tool: string, path: string, existedBefore: boolean): void {
-  const m: Mark | null = READS.has(tool) ? 'read' : EDITS.has(tool) || (tool === 'Write' && existedBefore) ? 'edited' : tool === 'Write' ? 'created' : null
+  const m = markFor(tool, existedBefore)
   if (!m) return
   const cur = st.marks.get(path)
   if (!cur || RANK[m] > RANK[cur]) st.marks.set(path, m)
