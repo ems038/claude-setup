@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { METER_DIR, readMeter } from './lib/meter.ts'
 import { projectRoot } from './lib/cli.ts'
-import { ACTIVE, MAX_PANES, MAX_ROUNDS, readState, SESSIONS_FILE, shortId, TOKENS_PER_POINT, type SessionRecord } from './lib/state.ts'
+import { ACTIVE, MAX_PANES, MAX_ROUNDS, readState, runRoots, SESSIONS_FILE, shortId, TOKENS_PER_POINT, type SessionRecord } from './lib/state.ts'
 
 export type BoardRow = {
   name: string; role: string; task: string; sessionId: string; state: string; waitingFor: string | null; round: number
@@ -39,12 +39,11 @@ export function boardRows(root: string, agents: AgentRow[], meterDir: string): B
   })
 }
 
-/** What agent-meter forwards to aios: board rows of the runs the listed sessions were launched from
- * (their cwd is the project root). Merged rows, every other Claude session on the machine and local-only
- * projects (`.claude/vault.json`: client NDA, employer, personal finance) stay local. */
+/** What agent-meter forwards to aios: board rows of the runs the listed sessions were launched from.
+ * Merged rows, every other Claude session on the machine and local-only projects
+ * (`.claude/vault.json`: client NDA, employer, personal finance) stay local. */
 export function forwardPayload(agents: (AgentRow & { cwd?: string })[], meterDir: string): { agents: BoardRow[]; meters: Record<string, never> } {
-  const cwds = new Set(agents.map((a) => a.cwd).filter((c): c is string => !!c))
-  const roots = [...cwds].filter((c) => existsSync(join(c, SESSIONS_FILE)) && !existsSync(join(c, '.claude/vault.json')))
+  const roots = runRoots(agents).filter((c) => existsSync(join(c, SESSIONS_FILE)) && !existsSync(join(c, '.claude/vault.json')))
   const rows = roots.flatMap((root) => boardRows(root, agents, meterDir))
   return {
     agents: rows.filter((r) => r.status !== 'merged').map((r) => ({ ...r, lastReport: r.lastReport === null ? null : clean(r.lastReport).slice(0, 200) })),

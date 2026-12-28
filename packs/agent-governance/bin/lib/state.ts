@@ -33,6 +33,12 @@ export const ACTIVE: ReadonlySet<string> = new Set(['running', 'paused'])
 /** Sessions that can still be re-briefed or merged. */
 export const OPEN: ReadonlySet<string> = new Set(['running', 'paused', 'done'])
 
+/** Project roots of listed sessions. An agent may report its worktree as cwd instead of the root. */
+export function runRoots(agents: { cwd?: string }[]): string[] {
+  const root = (cwd: string) => { const i = cwd.lastIndexOf(`/${WORKTREES_DIR}/`); return i < 0 ? cwd : cwd.slice(0, i) }
+  return [...new Set(agents.flatMap((a) => (a.cwd ? [root(a.cwd)] : [])))]
+}
+
 export function readState(root: string): RunState {
   const file = join(root, SESSIONS_FILE)
   if (!existsSync(file)) return { run: '', sessions: {} }

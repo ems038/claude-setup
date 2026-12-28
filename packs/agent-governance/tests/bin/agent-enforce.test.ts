@@ -39,3 +39,9 @@ test('no meter file means no action', async () => {
   expect(await enforceAll(agents, meters, deps)).toEqual([])
   expect(calls).toEqual([])
 })
+
+test('an over-budget agent is stopped when only its worktree is listed as cwd', async () => {
+  const { root, meters, calls, deps } = setup(400_001)
+  expect(await enforceAll([{ sessionId: 'aaaaaaaa-1', cwd: join(root, '.claude/worktrees/hot') }], meters, deps)).toEqual(['hot'])
+  expect(calls).toEqual([['stop', 'aaaaaaaa']])
+})

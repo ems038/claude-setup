@@ -117,3 +117,12 @@ test('forwardPayload: report text is cleaned and capped at 200; local-only proje
   writeFileSync(join(root, '.claude/vault.json'), JSON.stringify({ path: 'vault', reason: 'client NDA' }))
   expect(forwardPayload(agents, meters).agents).toEqual([])
 })
+
+test('forwardPayload: a running agent reports its worktree as cwd; its run is found, a local-only project still stays local', () => {
+  const { root, meters } = setup()
+  const cwd = join(root, '.claude/worktrees/implementer-parser-with-a-very-long-task-name')
+  const agents = [{ id: 'aaaaaaaa', sessionId: 'aaaaaaaa-1', state: 'working', waitingFor: null, cwd }]
+  expect(forwardPayload(agents, meters).agents.find((r) => r.name.startsWith('implementer'))?.state).toBe('working')
+  writeFileSync(join(root, '.claude/vault.json'), '{}')
+  expect(forwardPayload(agents, meters).agents).toEqual([])
+})
