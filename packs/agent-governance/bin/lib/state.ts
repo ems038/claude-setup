@@ -35,8 +35,7 @@ export const OPEN: ReadonlySet<string> = new Set(['running', 'paused', 'done'])
 
 /** Project roots of listed sessions. An agent may report its worktree as cwd instead of the root. */
 export function runRoots(agents: { cwd?: string }[]): string[] {
-  const root = (cwd: string) => { const i = cwd.lastIndexOf(`/${WORKTREES_DIR}/`); return i < 0 ? cwd : cwd.slice(0, i) }
-  return [...new Set(agents.flatMap((a) => (a.cwd ? [root(a.cwd)] : [])))]
+  return [...new Set(agents.flatMap((a) => (a.cwd ? [rootOf(a.cwd)?.root ?? a.cwd] : [])))]
 }
 
 export function readState(root: string): RunState {

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathsOverlap, readState, rootOf, sessionName, SESSIONS_FILE, writeState, type RunState } from '../../bin/lib/state.ts'
+import { pathsOverlap, readState, rootOf, runRoots, sessionName, SESSIONS_FILE, writeState, type RunState } from '../../bin/lib/state.ts'
 
 const record = (name: string) => ({
   name, role: 'implementer', task: 't1', sessionId: 'abcd1234-0000', worktree: `/r/.claude/worktrees/${name}`,
@@ -39,4 +39,9 @@ test('pathsOverlap compares directory and glob prefixes', () => {
 test('rootOf maps a worktree path to its project root and session name', () => {
   expect(rootOf('/p/repo/.claude/worktrees/implementer-t1/src')).toEqual({ root: '/p/repo', name: 'implementer-t1' })
   expect(rootOf('/p/repo/src')).toBeNull()
+})
+
+test('runRoots: an agent cannot pass a folder nested in its worktree off as a project root', () => {
+  // a forged root would dodge the local-only check (.claude/vault.json) and the budget stop
+  expect(runRoots([{ cwd: '/p/repo/.claude/worktrees/a/src/.claude/worktrees/z' }, { cwd: '/p/repo' }, {}])).toEqual(['/p/repo'])
 })
